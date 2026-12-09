@@ -8,10 +8,12 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Mammoth.js for DOCX rendering -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
-  <!-- JSZip for PPTX slide text extraction -->
+  <!-- JSZip for PPTX slide text & media extraction -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- jsPDF for 1-click browser-side PPTX-to-PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- html2canvas for crisp visual slide snapshot export to PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <!-- PDF.js for native PDF canvas rendering and text extraction -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <!-- Supabase JS v2 Client -->
@@ -225,60 +227,67 @@
   <div id="authenticated-app-shell" class="hidden flex-1 flex flex-col min-h-0 overflow-hidden">
 
     <!-- Cozy Top Navigation Bar -->
-    <header class="h-14 shrink-0 px-4 sm:px-6 border-b border-parchment-border dark:border-cocoa-border bg-parchment-card/90 dark:bg-cocoa-card/90 backdrop-blur-md flex items-center justify-between gap-3 z-30">
-      <div class="flex items-center gap-3 min-w-0">
-        <button type="button" id="back-to-shelf-btn" onclick="navigateToBookshelf()" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-parchment-surface dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border text-xs font-semibold hover:border-cozy-terracotta transition">
+    <header class="h-14 shrink-0 px-3 sm:px-6 border-b border-parchment-border dark:border-cocoa-border bg-parchment-card/90 dark:bg-cocoa-card/90 backdrop-blur-md flex items-center justify-between gap-2 z-30">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+        <button type="button" id="back-to-shelf-btn" onclick="navigateToBookshelf()" class="hidden shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-parchment-surface dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border text-xs font-semibold hover:border-cozy-terracotta transition">
           <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
-          <span>Bookshelf</span>
+          <span class="hidden sm:inline">Bookshelf</span>
         </button>
 
-        <div onclick="navigateToBookshelf()" class="flex items-center gap-2.5 cursor-pointer min-w-0">
-          <div class="w-8 h-8 rounded-2xl bg-cozy-terracotta/15 text-cozy-terracotta flex items-center justify-center shrink-0">
+        <div onclick="navigateToBookshelf()" class="flex items-center gap-2 cursor-pointer min-w-0 flex-1">
+          <div id="header-brand-icon" class="w-8 h-8 rounded-2xl bg-cozy-terracotta/15 text-cozy-terracotta flex items-center justify-center shrink-0">
             <i data-lucide="book-heart" class="w-4 h-4"></i>
           </div>
-          <div class="truncate">
-            <h1 id="header-main-title" class="font-serif text-base sm:text-lg font-semibold leading-none truncate">Study Desk</h1>
-            <p id="header-subtitle" class="text-[11px] text-parchment-muted dark:text-cocoa-muted mt-0.5 truncate">Personal Notebook Desk &amp; Study Room</p>
+          <div class="min-w-0 flex-1">
+            <h1 id="header-main-title" class="font-serif text-sm sm:text-lg font-semibold leading-none truncate">Study Desk</h1>
+            <p id="header-subtitle" class="text-[10px] sm:text-[11px] text-parchment-muted dark:text-cocoa-muted mt-0.5 truncate">Personal Notebook Desk &amp; Study Room</p>
           </div>
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <!-- Study Room Upload -->
-        <label id="header-upload-btn" class="hidden cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-cozy-sage text-white text-xs font-semibold hover:opacity-95 transition shadow-xs">
+        <button type="button" id="header-upload-btn" onclick="triggerLectureFilePicker()" class="hidden cursor-pointer inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-cozy-sage text-white text-xs font-semibold hover:opacity-95 transition shadow-xs">
           <i data-lucide="file-plus-2" class="w-3.5 h-3.5"></i>
-          <span class="hidden sm:inline">Add Lecture Files</span>
-          <input id="file-upload-input" type="file" multiple accept=".pdf,.pptx,.ppt,.docx,.txt,.md,.csv" class="hidden" />
-        </label>
+          <span class="hidden md:inline">Add Lecture Files</span>
+        </button>
+        <input id="file-upload-input" type="file" multiple accept=".pdf,.pptx,.ppt,.docx,.txt,.md,.csv" class="hidden" />
 
-        <!-- Study Room AI Toggle -->
-        <button type="button" id="header-ai-btn" onclick="toggleAiDrawer()" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-parchment-border dark:border-cocoa-border bg-parchment-surface dark:bg-cocoa-surface text-xs font-semibold hover:border-cozy-terracotta transition">
+        <!-- Study Room AI Toggle (Desktop) -->
+        <button type="button" id="header-ai-btn" onclick="toggleAiDrawer()" class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-parchment-border dark:border-cocoa-border bg-parchment-surface dark:bg-cocoa-surface text-xs font-semibold hover:border-cozy-terracotta transition">
           <i data-lucide="sparkles" class="w-3.5 h-3.5 text-cozy-ochre"></i>
-          <span class="hidden sm:inline">Study Companion</span>
+          <span>Study Companion</span>
+        </button>
+
+        <!-- Cozy Focus & Break Timer Pill (Always accessible in Study Room & Bookshelf) -->
+        <button type="button" id="header-timer-btn" onclick="toggleFocusTimerModal()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border border-parchment-border dark:border-cocoa-border bg-parchment-surface dark:bg-cocoa-surface text-xs font-semibold hover:border-cozy-terracotta transition" title="Open Study & Break Timer">
+          <span id="header-timer-dot" class="w-2 h-2 rounded-full bg-parchment-muted/50 shrink-0"></span>
+          <i data-lucide="timer" class="w-3.5 h-3.5 text-cozy-terracotta"></i>
+          <span id="header-timer-label" class="font-mono text-[11px]">25:00</span>
         </button>
 
         <!-- Study Room Tools Widget Toggle -->
-        <button type="button" id="header-tools-btn" onclick="toggleStudyToolsModal()" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-parchment-border dark:border-cocoa-border bg-parchment-surface dark:bg-cocoa-surface text-xs font-semibold hover:border-cozy-terracotta transition" title="Open Calculator & Converters">
+        <button type="button" id="header-tools-btn" onclick="toggleStudyToolsModal()" class="hidden inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border border-parchment-border dark:border-cocoa-border bg-parchment-surface dark:bg-cocoa-surface text-xs font-semibold hover:border-cozy-terracotta transition" title="Open Calculator & Converters">
           <i data-lucide="calculator" class="w-3.5 h-3.5 text-cozy-sage"></i>
-          <span class="hidden sm:inline">Tools</span>
+          <span class="hidden md:inline">Tools</span>
         </button>
 
         <!-- Bookshelf New Notebook -->
-        <button type="button" id="header-new-course-btn" onclick="openCourseEditorModal(null)" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cozy-terracotta text-white text-xs font-semibold hover:opacity-95 transition shadow-xs">
+        <button type="button" id="header-new-course-btn" onclick="openCourseEditorModal(null)" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-full bg-cozy-terracotta text-white text-xs font-semibold hover:opacity-95 transition shadow-xs">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-          <span>New Notebook</span>
+          <span>New</span>
         </button>
 
         <!-- Account Pill -->
-        <button type="button" onclick="openAuthModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-parchment-border dark:border-cocoa-border bg-parchment-surface dark:bg-cocoa-surface text-xs font-semibold hover:border-cozy-terracotta transition" title="Account Session & Cloud Sync">
-          <span id="cloud-sync-dot" class="w-2 h-2 rounded-full bg-cozy-sage"></span>
-          <span id="account-btn-label" class="max-w-[100px] truncate">Student</span>
+        <button type="button" onclick="openAuthModal()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border border-parchment-border dark:border-cocoa-border bg-parchment-surface dark:bg-cocoa-surface text-xs font-semibold hover:border-cozy-terracotta transition" title="Account Session & Cloud Sync">
+          <span id="cloud-sync-dot" class="w-2 h-2 rounded-full bg-cozy-sage shrink-0"></span>
+          <span id="account-btn-label" class="max-w-[68px] sm:max-w-[100px] truncate">Student</span>
         </button>
 
         <!-- Theme Switcher -->
         <button type="button" onclick="toggleTheme()" title="Switch Warm Parchment / Evening Cocoa" class="p-2 rounded-full border border-parchment-border dark:border-cocoa-border bg-parchment-surface dark:bg-cocoa-surface hover:border-cozy-terracotta transition">
-          <i data-lucide="moon" class="w-4 h-4 dark:hidden text-parchment-muted"></i>
-          <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-cozy-ochre"></i>
+          <i data-lucide="moon" class="w-3.5 h-3.5 sm:w-4 sm:h-4 dark:hidden text-parchment-muted"></i>
+          <i data-lucide="sun" class="w-3.5 h-3.5 sm:w-4 sm:h-4 hidden dark:block text-cozy-ochre"></i>
         </button>
       </div>
     </header>
@@ -339,8 +348,28 @@
     <!-- =================================================================== -->
     <div id="study-room-view" class="hidden flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
 
+      <!-- Mobile Study Room Section Switcher (Hidden on Desktop lg+) -->
+      <div class="lg:hidden shrink-0 px-3 py-1.5 border-b border-parchment-border dark:border-cocoa-border bg-parchment-card dark:bg-cocoa-card grid grid-cols-4 gap-1 text-[11px] font-semibold">
+        <button type="button" id="mob-tab-viewer" onclick="setMobileStudyTab('viewer')" class="py-1.5 rounded-xl bg-cozy-terracotta text-white flex items-center justify-center gap-1 transition">
+          <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+          <span>Slides</span>
+        </button>
+        <button type="button" id="mob-tab-files" onclick="setMobileStudyTab('files')" class="py-1.5 rounded-xl text-parchment-muted dark:text-cocoa-muted flex items-center justify-center gap-1 transition">
+          <i data-lucide="folder" class="w-3.5 h-3.5"></i>
+          <span>Files</span>
+        </button>
+        <button type="button" id="mob-tab-notes" onclick="setMobileStudyTab('notes')" class="py-1.5 rounded-xl text-parchment-muted dark:text-cocoa-muted flex items-center justify-center gap-1 transition">
+          <i data-lucide="notebook-pen" class="w-3.5 h-3.5"></i>
+          <span>Notes</span>
+        </button>
+        <button type="button" id="mob-tab-ai" onclick="setMobileStudyTab('ai')" class="py-1.5 rounded-xl text-parchment-muted dark:text-cocoa-muted flex items-center justify-center gap-1 transition">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>AI</span>
+        </button>
+      </div>
+
       <!-- Left Sidebar: Notebook Files -->
-      <aside class="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-parchment-border dark:border-cocoa-border bg-parchment-surface/65 dark:bg-cocoa-surface/75 flex flex-col max-h-60 lg:max-h-none min-h-0">
+      <aside id="study-files-sidebar" class="hidden lg:flex w-full lg:w-72 flex-1 lg:flex-none shrink-0 border-b lg:border-b-0 lg:border-r border-parchment-border dark:border-cocoa-border bg-parchment-surface/65 dark:bg-cocoa-surface/75 flex-col min-h-0">
         <div class="p-3.5 border-b border-parchment-border dark:border-cocoa-border space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[10px] font-bold uppercase tracking-wider text-parchment-muted dark:text-cocoa-muted">Active Notebook</span>
@@ -358,7 +387,7 @@
       </aside>
 
       <!-- Center Stage: Tabs + File Viewer + Margin Notes -->
-      <main class="flex-1 flex flex-col min-w-0 min-h-0 relative"
+      <main id="study-center-main" class="flex-1 flex flex-col min-w-0 min-h-0 relative"
             ondragover="handleStageDragOver(event)"
             ondragleave="handleStageDragLeave(event)"
             ondrop="handleStageDrop(event)">
@@ -374,7 +403,7 @@
         <div id="doc-viewer-stage" class="flex-1 flex flex-col min-h-0 overflow-hidden bg-parchment-bg dark:bg-cocoa-bg"></div>
 
         <!-- Margin Notes -->
-        <section class="shrink-0 border-t border-parchment-border dark:border-cocoa-border bg-parchment-card dark:bg-cocoa-card">
+        <section id="margin-notes-section" class="hidden lg:block shrink-0 border-t border-parchment-border dark:border-cocoa-border bg-parchment-card dark:bg-cocoa-card">
           <div class="px-4 py-2 flex items-center justify-between gap-2">
             <button type="button" onclick="toggleNotesDrawer()" class="flex items-center gap-2 text-xs font-semibold hover:text-cozy-terracotta transition">
               <i data-lucide="notebook-pen" class="w-3.5 h-3.5 text-cozy-ochre"></i>
@@ -392,35 +421,35 @@
               <input id="slide-note-text-input" type="text" onkeydown="if(event.key==='Enter') saveCurrentSlideNote()" placeholder="Jot a margin note, formula, or exam reminder..." class="flex-1 px-3.5 py-1.5 rounded-xl text-xs bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
               <button type="button" onclick="saveCurrentSlideNote()" class="px-4 py-1.5 rounded-xl bg-cozy-sage text-white text-xs font-semibold hover:opacity-95 transition">Save Note</button>
             </div>
-            <div id="slide-notes-list" class="max-h-24 overflow-y-auto space-y-1.5"></div>
+            <div id="slide-notes-list" class="max-h-48 lg:max-h-24 overflow-y-auto space-y-1.5"></div>
           </div>
         </section>
       </main>
 
       <!-- Right Drawer: Gemini 3 Flash Study Companion -->
-      <aside id="ai-companion-drawer" class="w-full lg:w-80 shrink-0 border-t lg:border-t-0 lg:border-l border-parchment-border dark:border-cocoa-border bg-parchment-card dark:bg-cocoa-card flex flex-col max-h-72 lg:max-h-none min-h-0">
-        <div class="p-3.5 border-b border-parchment-border dark:border-cocoa-border flex items-center justify-between gap-2">
+      <aside id="ai-companion-drawer" class="hidden lg:flex w-full lg:w-80 flex-1 lg:flex-none shrink-0 border-t lg:border-t-0 lg:border-l border-parchment-border dark:border-cocoa-border bg-parchment-card dark:bg-cocoa-card flex-col min-h-0">
+        <div class="p-3.5 border-b border-parchment-border dark:border-cocoa-border flex items-center justify-between gap-2 shrink-0">
           <div class="flex items-center gap-2">
-            <div class="w-7 h-7 rounded-xl bg-cozy-ochre/15 text-cozy-ochre flex items-center justify-center">
+            <div class="w-8 h-8 rounded-xl bg-cozy-ochre/15 text-cozy-ochre flex items-center justify-center">
               <i data-lucide="sparkles" class="w-4 h-4"></i>
             </div>
             <div>
               <h2 class="text-xs font-bold leading-none">Study Companion</h2>
-              <p id="ai-companion-subtitle" class="text-[10px] text-parchment-muted dark:text-cocoa-muted mt-0.5">Gemini 3 Flash • Cloud Connected</p>
+              <p class="text-[10px] text-parchment-muted dark:text-cocoa-muted mt-0.5">Gemini 3 Flash • Cloud Connected</p>
             </div>
           </div>
         </div>
 
-        <div id="ai-chat-messages" class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs"></div>
+        <div id="ai-chat-messages" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 text-xs"></div>
 
-        <div class="p-3 border-t border-parchment-border dark:border-cocoa-border space-y-2">
+        <div class="p-3 border-t border-parchment-border dark:border-cocoa-border space-y-2 shrink-0">
           <div class="flex gap-1.5 overflow-x-auto pb-0.5">
             <button type="button" onclick="quickAiPrompt('Summarize the key concepts from my open lecture file.')" class="shrink-0 px-2.5 py-1 rounded-full bg-parchment-surface dark:bg-cocoa-surface text-[10px] font-medium hover:border-cozy-terracotta border border-transparent transition">Summarize file</button>
-            <button type="button" onclick="quickAiPrompt('Quiz me with 3 exam-style questions based on this notebook.')" class="shrink-0 px-2.5 py-1 rounded-full bg-parchment-surface dark:bg-cocoa-surface text-[10px] font-medium hover:border-cozy-terracotta border border-transparent transition">Quiz me</button>
+            <button type="button" onclick="quickAiPrompt('Quiz me with 3 exam-style questions based on this course.')" class="shrink-0 px-2.5 py-1 rounded-full bg-parchment-surface dark:bg-cocoa-surface text-[10px] font-medium hover:border-cozy-terracotta border border-transparent transition">Quiz me</button>
           </div>
-          <div class="flex gap-1.5">
-            <input id="ai-user-input" name="study_companion_prompt" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" onkeydown="if(event.key==='Enter') sendAiMessage()" placeholder="Ask about your slides..." class="flex-1 px-3 py-1.5 rounded-xl text-xs bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
-            <button type="button" onclick="sendAiMessage()" class="p-2 rounded-xl bg-cozy-terracotta text-white font-bold hover:opacity-95 transition">
+          <div class="flex items-center gap-1.5">
+            <input id="ai-user-input" name="study_companion_prompt" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" onkeydown="if(event.key==='Enter') sendAiMessage()" placeholder="Ask about your slides..." class="flex-1 min-w-0 px-3 py-1.5 rounded-xl text-xs bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
+            <button type="button" onclick="sendAiMessage()" class="p-2 rounded-xl bg-cozy-terracotta text-white font-bold hover:opacity-95 transition shrink-0">
               <i data-lucide="send" class="w-3.5 h-3.5"></i>
             </button>
           </div>
@@ -460,7 +489,7 @@
         </div>
 
         <p class="text-[11px] text-parchment-muted dark:text-cocoa-muted">
-          Study progress updates automatically as you open and study your lecture files.
+          Study progress updates automatically as you flip through slides and pages inside your lecture files.
         </p>
       </div>
 
@@ -635,8 +664,128 @@
     </div>
   </div>
 
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: COZY FOCUS & BREAK TIMER (POMODORO DESK CLOCK)               -->
+  <!-- ===================================================================== -->
+  <div id="focus-timer-modal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div id="timer-modal-icon-wrap" class="w-9 h-9 rounded-2xl bg-cozy-terracotta/15 text-cozy-terracotta flex items-center justify-center">
+            <i data-lucide="timer" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="font-serif text-lg font-semibold leading-none">Focus &amp; Break Timer</h3>
+            <p id="timer-mode-subtitle" class="text-[11px] text-parchment-muted dark:text-cocoa-muted mt-1">Deep Study Session</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeFocusTimerModal()" class="p-1.5 rounded-full text-parchment-muted dark:text-cocoa-muted hover:bg-parchment-surface dark:hover:bg-cocoa-surface" aria-label="Close Timer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Mode Switcher: Study / Short Break / Long Break -->
+      <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-parchment-surface dark:bg-cocoa-surface text-[11px] font-semibold">
+        <button type="button" id="timer-mode-study" onclick="setFocusTimerMode('study')" class="py-1.5 rounded-xl bg-cozy-terracotta text-white transition">Study (25m)</button>
+        <button type="button" id="timer-mode-short" onclick="setFocusTimerMode('short')" class="py-1.5 rounded-xl text-parchment-muted dark:text-cocoa-muted transition">Break (5m)</button>
+        <button type="button" id="timer-mode-long" onclick="setFocusTimerMode('long')" class="py-1.5 rounded-xl text-parchment-muted dark:text-cocoa-muted transition">Long (15m)</button>
+      </div>
+
+      <!-- Circular Clock Dial + Fine-Tune Minutes -->
+      <div class="relative flex flex-col items-center justify-center py-3">
+        <div class="relative w-44 h-44 flex items-center justify-center">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" stroke-width="6" class="text-parchment-surface dark:text-cocoa-surface" />
+            <circle id="timer-progress-ring" cx="60" cy="60" r="52" fill="none" stroke="#C4684B" stroke-width="6" stroke-linecap="round" stroke-dasharray="326.73" stroke-dashoffset="0" class="transition-all duration-500" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span id="timer-big-display" class="font-mono text-3xl font-bold tracking-tight">25:00</span>
+            <div class="flex items-center gap-2 mt-1.5">
+              <button type="button" onclick="adjustTimerMinutes(-5)" class="px-2 py-0.5 rounded-lg bg-parchment-surface dark:bg-cocoa-surface text-[10px] font-mono font-bold hover:border-cozy-terracotta border border-transparent" title="Subtract 5 minutes">−5m</button>
+              <button type="button" onclick="adjustTimerMinutes(5)" class="px-2 py-0.5 rounded-lg bg-parchment-surface dark:bg-cocoa-surface text-[10px] font-mono font-bold hover:border-cozy-terracotta border border-transparent" title="Add 5 minutes">+5m</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Focus Intention Input -->
+      <div class="space-y-1">
+        <label class="block text-[10px] font-bold uppercase tracking-wider text-parchment-muted dark:text-cocoa-muted">Current Session Intention</label>
+        <input id="timer-task-input" type="text" placeholder="e.g. Finish Chapter 4 slides & margin notes..." class="w-full px-3.5 py-2 rounded-xl text-xs bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
+      </div>
+
+      <!-- Start / Pause & Reset Controls -->
+      <div class="flex items-center gap-2">
+        <button type="button" id="timer-start-pause-btn" onclick="toggleFocusTimerRun()" class="flex-1 py-2.5 rounded-xl bg-cozy-terracotta text-white text-xs font-semibold hover:opacity-95 transition flex items-center justify-center gap-1.5 shadow-xs">
+          <i data-lucide="play" class="w-3.5 h-3.5"></i>
+          <span>Start Focus</span>
+        </button>
+        <button type="button" onclick="resetFocusTimer()" class="px-3.5 py-2.5 rounded-xl border border-parchment-border dark:border-cocoa-border bg-parchment-surface dark:bg-cocoa-surface text-xs font-semibold hover:border-cozy-terracotta transition" title="Reset Timer">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+
+      <!-- Footer Stats & Chime Toggle -->
+      <div class="pt-3 border-t border-parchment-border dark:border-cocoa-border flex items-center justify-between text-[11px] text-parchment-muted dark:text-cocoa-muted">
+        <span class="inline-flex items-center gap-1.5 font-semibold">
+          <i data-lucide="flame" class="w-3.5 h-3.5 text-cozy-ochre"></i>
+          <span>Sessions completed: <strong id="timer-completed-count" class="text-parchment-text dark:text-cocoa-text">0</strong></span>
+        </span>
+        <button type="button" id="timer-sound-toggle" onclick="toggleTimerSound()" class="inline-flex items-center gap-1 font-semibold text-cozy-sage hover:underline">
+          <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+          <span>Chime On</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 6: PDF CONVERSION WARNING BEFORE ADDING LECTURE FILES           -->
+  <!-- ===================================================================== -->
+  <div id="pdf-upload-warning-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-3xl bg-parchment-card dark:bg-cocoa-card border border-cozy-ochre/50 p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-cozy-ochre/20 text-cozy-ochre flex items-center justify-center shrink-0">
+            <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-serif text-lg font-semibold leading-tight">Use PDF for Best Slide Quality</h3>
+            <p class="text-[11px] text-parchment-muted dark:text-cocoa-muted mt-0.5">Quick tip before adding your lecture files</p>
+          </div>
+        </div>
+        <button type="button" onclick="closePdfUploadWarningModal(false)" class="p-1.5 rounded-full text-parchment-muted dark:text-cocoa-muted hover:bg-parchment-surface dark:hover:bg-cocoa-surface" aria-label="Close warning">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-3.5 rounded-2xl bg-cozy-ochre/10 border border-cozy-ochre/30 text-xs leading-relaxed space-y-1.5">
+        <p class="font-semibold text-parchment-text dark:text-cocoa-text">
+          Make sure your slides are saved as a <span class="text-cozy-terracotta font-bold">.PDF</span> — not <span class="font-mono font-bold">.PPTX</span>!
+        </p>
+        <p class="text-[11px] text-parchment-muted dark:text-cocoa-muted">
+          PowerPoint (<code class="font-mono">.pptx</code>) files can lose diagrams, custom fonts, and vector graphics in the browser. In PowerPoint or Google Slides, choose <strong>File → Export / Save As → PDF</strong> first for 100% crisp slides.
+        </p>
+      </div>
+
+      <label class="flex items-center gap-2.5 text-xs text-parchment-muted dark:text-cocoa-muted cursor-pointer select-none pt-1">
+        <input id="pdf-warning-dont-show-checkbox" type="checkbox" class="w-4 h-4 rounded accent-[#C4684B] cursor-pointer" />
+        <span>Do not show this warning again</span>
+      </label>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-parchment-border dark:border-cocoa-border">
+        <button type="button" onclick="closePdfUploadWarningModal(false)" class="px-4 py-2 rounded-full border border-parchment-border dark:border-cocoa-border text-xs font-semibold hover:bg-parchment-surface dark:hover:bg-cocoa-surface transition">
+          Cancel
+        </button>
+        <button type="button" onclick="closePdfUploadWarningModal(true)" class="px-5 py-2 rounded-full bg-cozy-sage text-white text-xs font-semibold hover:opacity-95 transition shadow-xs">
+          Got It, Choose Files
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Professional Top-Right Notification Card -->
-  <div id="toast-banner" role="status" aria-live="polite" class="hidden fixed top-5 right-5 z-50 w-full max-w-sm rounded-2xl border px-4 py-3.5 shadow-2xl backdrop-blur-md flex items-start gap-3 transition-all">
+  <div id="toast-banner" role="status" aria-live="polite" class="hidden fixed top-16 right-3 sm:right-5 z-50 w-[calc(100%-1.5rem)] sm:w-full max-w-sm rounded-2xl border px-4 py-3.5 shadow-2xl backdrop-blur-md flex items-start gap-3 transition-all">
     <div id="toast-icon-wrap" class="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-0.5">
       <i id="toast-icon" data-lucide="info" class="w-4 h-4"></i>
     </div>
@@ -673,6 +822,12 @@
       slate: { spine: '#415666', cover: '#5A7385', badge: 'bg-cozy-slate/15 text-cozy-slate' },
       espresso: { spine: '#3B2D24', cover: '#5C4638', badge: 'bg-amber-800/15 text-amber-800 dark:text-amber-300' }
     };
+
+    // Configure PDF.js worker
+    if (typeof pdfjsLib !== 'undefined') {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
 
     // =========================================================================
     // 2. APPLICATION STATE & HELPERS
@@ -713,7 +868,6 @@
     let supabaseClient = null;
     let supabaseUser = null;
     let cloudSyncTimer = null;
-    let lastCloudSyncError = null;
 
     let activeCourseId = null;
     let editingCourseId = null;
@@ -729,6 +883,8 @@
       pptxSlidesCache: new Map(),
       pdfDocCache: new Map(),
       activePptxSlideIndex: 0,
+      pptxViewMode: 'visual',
+      pptxZoom: 1.0,
       activePdfPageNum: 1,
       pdfZoom: 1.15
     };
@@ -743,6 +899,16 @@
       isLoading: false
     };
 
+    function getItemCompletionRatio(item) {
+      if (!item) return 0;
+      const total = Number(item.totalUnits) || 0;
+      const visited = Array.isArray(item.visitedUnits) ? item.visitedUnits.length : 0;
+      if (total > 0) {
+        return Math.min(1, visited / total);
+      }
+      return item.studied ? 1 : 0;
+    }
+
     function recalculateCourseProgress(course) {
       if (!course) return 0;
       const items = Array.isArray(course.items) ? course.items : [];
@@ -750,78 +916,136 @@
         course.progress = 0;
         return 0;
       }
-      const studiedCount = items.filter((it) => Boolean(it.studied)).length;
-      const pct = Math.round((studiedCount / items.length) * 100);
+      let totalRatio = 0;
+      for (const it of items) {
+        totalRatio += getItemCompletionRatio(it);
+      }
+      const pct = Math.round((totalRatio / items.length) * 100);
       course.progress = pct;
       return pct;
     }
 
-    function getUserDisplayName() {
-      if (!supabaseUser) return 'Student';
-      const metaName = supabaseUser.user_metadata?.display_name || supabaseUser.user_metadata?.full_name;
-      if (metaName && String(metaName).trim()) return String(metaName).trim();
-      return (supabaseUser.email || 'Student').split('@')[0];
+    function recordSlideOrPageVisit(itemId, unitNum, totalUnits) {
+      const course = getActiveCourse();
+      if (!course || !itemId) return;
+      const item = course.items.find((i) => i.id === itemId);
+      if (!item) return;
+
+      let changed = false;
+      const safeTotal = Math.max(1, Number(totalUnits) || 1);
+      if (item.totalUnits !== safeTotal) {
+        item.totalUnits = safeTotal;
+        changed = true;
+      }
+
+      if (!Array.isArray(item.visitedUnits)) {
+        item.visitedUnits = [];
+        changed = true;
+      }
+
+      const safeUnit = Math.max(1, Math.min(Number(unitNum) || 1, safeTotal));
+      if (!item.visitedUnits.includes(safeUnit)) {
+        item.visitedUnits.push(safeUnit);
+        changed = true;
+      }
+
+      const isNowComplete = item.visitedUnits.length >= safeTotal;
+      if (Boolean(item.studied) !== isNowComplete) {
+        item.studied = isNowComplete;
+        changed = true;
+      }
+
+      if (changed) {
+        const pct = recalculateCourseProgress(course);
+        const subEl = document.getElementById('header-subtitle');
+        if (subEl && activeCourseId === course.id) {
+          subEl.textContent = `${pct}% studied`;
+        }
+        renderWorkspaceSidebar();
+        persistCoursesAndScheduleCloudSync();
+      }
     }
 
-    function showToast(message, type = 'info', title = 'Notice') {
+    function getUserDisplayName() {
+      if (supabaseUser) {
+        return (
+          supabaseUser.user_metadata?.display_name ||
+          supabaseUser.email?.split('@')[0] ||
+          'Student'
+        );
+      }
+      return 'Student';
+    }
+
+    function showToast(msg, variant = 'info', customTitle = '') {
       const banner = document.getElementById('toast-banner');
-      const titleEl = document.getElementById('toast-title');
-      const msgEl = document.getElementById('toast-message');
       const iconWrap = document.getElementById('toast-icon-wrap');
       const iconEl = document.getElementById('toast-icon');
-      if (!banner || !titleEl || !msgEl) return;
-
-      titleEl.textContent = title;
-      msgEl.textContent = message;
+      const titleEl = document.getElementById('toast-title');
+      const msgEl = document.getElementById('toast-message');
+      if (!banner || !msgEl) return;
 
       const styles = {
         success: {
-          banner: 'bg-parchment-card/95 dark:bg-cocoa-card/95 border-cozy-sage/45 text-parchment-text dark:text-cocoa-text',
+          card: 'bg-parchment-card/95 dark:bg-cocoa-card/95 border-cozy-sage/50 text-parchment-text dark:text-cocoa-text',
           wrap: 'bg-cozy-sage/15 text-cozy-sage',
-          icon: 'check-circle-2'
+          icon: 'check-circle-2',
+          title: 'Saved'
         },
         error: {
-          banner: 'bg-parchment-card/95 dark:bg-cocoa-card/95 border-red-500/45 text-parchment-text dark:text-cocoa-text',
+          card: 'bg-parchment-card/95 dark:bg-cocoa-card/95 border-red-500/50 text-parchment-text dark:text-cocoa-text',
           wrap: 'bg-red-500/15 text-red-500',
-          icon: 'alert-circle'
+          icon: 'alert-triangle',
+          title: 'Notice'
         },
         info: {
-          banner: 'bg-parchment-card/95 dark:bg-cocoa-card/95 border-parchment-border dark:border-cocoa-border text-parchment-text dark:text-cocoa-text',
+          card: 'bg-parchment-card/95 dark:bg-cocoa-card/95 border-cozy-terracotta/45 text-parchment-text dark:text-cocoa-text',
           wrap: 'bg-cozy-terracotta/15 text-cozy-terracotta',
-          icon: 'info'
+          icon: 'sparkles',
+          title: 'Study Desk'
         }
       };
-      const cfg = styles[type] || styles.info;
-      banner.className = `fixed top-5 right-5 z-50 w-full max-w-sm rounded-2xl border px-4 py-3.5 shadow-2xl backdrop-blur-md flex items-start gap-3 transition-all ${cfg.banner}`;
+
+      const cfg = styles[variant] || styles.info;
+      banner.className = `fixed top-16 right-3 sm:right-5 z-50 w-[calc(100%-1.5rem)] sm:w-full max-w-sm rounded-2xl border px-4 py-3.5 shadow-2xl backdrop-blur-md flex items-start gap-3 transition-all ${cfg.card}`;
       if (iconWrap) iconWrap.className = `w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${cfg.wrap}`;
       if (iconEl) iconEl.setAttribute('data-lucide', cfg.icon);
+      if (titleEl) titleEl.textContent = customTitle || cfg.title;
+      msgEl.textContent = msg;
 
       banner.classList.remove('hidden');
       lucide.createIcons({ nodes: [banner] });
       clearTimeout(banner._timer);
-      banner._timer = setTimeout(hideToastBanner, 4200);
+      banner._timer = setTimeout(() => banner.classList.add('hidden'), 4200);
     }
 
     function hideToastBanner() {
       document.getElementById('toast-banner')?.classList.add('hidden');
     }
 
-    function showLandingAlert(title, msg, type = 'error') {
+    function showLandingAlert(type, title, message) {
       const box = document.getElementById('landing-form-alert');
+      const icon = document.getElementById('landing-form-alert-icon');
       const titleEl = document.getElementById('landing-form-alert-title');
       const msgEl = document.getElementById('landing-form-alert-msg');
-      const iconEl = document.getElementById('landing-form-alert-icon');
-      if (!box || !titleEl || !msgEl) return;
+      if (!box) return;
 
-      titleEl.textContent = title;
-      msgEl.textContent = msg;
       if (type === 'success') {
-        box.className = 'rounded-2xl border border-cozy-sage/40 bg-cozy-sage/12 text-cozy-sage p-3.5 text-xs flex items-start gap-2.5 transition-all';
-        if (iconEl) iconEl.setAttribute('data-lucide', 'check-circle-2');
+        box.className = 'rounded-2xl border border-cozy-sage/45 bg-cozy-sage/12 text-parchment-text dark:text-cocoa-text p-3.5 text-xs flex items-start gap-2.5';
+        if (icon) {
+          icon.setAttribute('data-lucide', 'check-circle-2');
+          icon.className = 'w-4 h-4 shrink-0 mt-0.5 text-cozy-sage';
+        }
       } else {
-        box.className = 'rounded-2xl border border-red-500/40 bg-red-500/12 text-red-500 p-3.5 text-xs flex items-start gap-2.5 transition-all';
-        if (iconEl) iconEl.setAttribute('data-lucide', 'alert-circle');
+        box.className = 'rounded-2xl border border-red-500/45 bg-red-500/10 text-parchment-text dark:text-cocoa-text p-3.5 text-xs flex items-start gap-2.5';
+        if (icon) {
+          icon.setAttribute('data-lucide', 'alert-circle');
+          icon.className = 'w-4 h-4 shrink-0 mt-0.5 text-red-500';
+        }
       }
+
+      if (titleEl) titleEl.textContent = title;
+      if (msgEl) msgEl.textContent = message;
       box.classList.remove('hidden');
       lucide.createIcons({ nodes: [box] });
     }
@@ -831,35 +1055,57 @@
     }
 
     function formatFriendlyAuthError(rawMsg) {
-      const msg = String(rawMsg || 'Authentication failed.');
+      const msg = String(rawMsg || '');
       if (/invalid login credentials/i.test(msg)) {
-        return {
-          title: 'Incorrect email or password',
-          msg: 'Double-check your email and password, or click "Create Account" if you have not registered yet.'
-        };
+        return 'The email or password you entered did not match an account. Double-check your spelling or click "Forgot password?" to reset it.';
       }
       if (/email not confirmed/i.test(msg)) {
-        return {
-          title: 'Email verification required',
-          msg: 'Check your inbox (and spam folder) for the confirmation link sent when you registered.'
-        };
+        return 'Your email address has not been confirmed yet. Check your inbox for the confirmation link.';
       }
-      return { title: 'Sign-in issue', msg };
+      if (/user already registered/i.test(msg)) {
+        return 'An account with this email already exists. Switch to "Sign In" above to open your Study Desk.';
+      }
+      return msg || 'Something went wrong while connecting to your account.';
+    }
+
+    // =========================================================================
+    // 3. SUPABASE AUTH, CLOUD STORAGE & AUTO-SYNC
+    // =========================================================================
+    function getUserStorageKeys(uid) {
+      const scope = uid || 'guest';
+      return {
+        coursesKey: `${COURSES_STORAGE_KEY}_${scope}`,
+        notesKey: `${NOTES_STORAGE_KEY}_${scope}`
+      };
+    }
+
+    function loadUserScopedState(uid) {
+      const { coursesKey, notesKey } = getUserStorageKeys(uid);
+      courses = loadJson(coursesKey, DEFAULT_COURSES);
+      slideNotesMap = loadJson(notesKey, {});
+      for (const c of courses) {
+        recalculateCourseProgress(c);
+      }
+    }
+
+    function saveUserScopedState(uid) {
+      const { coursesKey, notesKey } = getUserStorageKeys(uid);
+      saveJson(coursesKey, courses);
+      saveJson(notesKey, slideNotesMap);
     }
 
     function initSupabaseClient() {
+      if (typeof window.supabase === 'undefined') return false;
       try {
-        if (!window.supabase || typeof window.supabase.createClient !== 'function') return false;
-        if (!supabaseClient) {
-          supabaseClient = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
-          supabaseClient.auth.onAuthStateChange((event, session) => {
-            if (event === 'PASSWORD_RECOVERY') {
-              supabaseUser = session?.user || supabaseUser;
-              showAuthenticatedAppShell();
-              document.getElementById('reset-password-modal')?.classList.remove('hidden');
-            }
-          });
-        }
+        supabaseClient = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
+        supabaseClient.auth.onAuthStateChange((event, session) => {
+          if (event === 'PASSWORD_RECOVERY') {
+            document.getElementById('reset-password-modal')?.classList.remove('hidden');
+          }
+          if (session?.user) {
+            supabaseUser = session.user;
+          }
+        });
         return true;
       } catch (e) {
         console.warn('Supabase init warning:', e);
@@ -867,85 +1113,46 @@
       }
     }
 
-    function getUserScopedStorageKey(baseKey, userIdOverride = null) {
-      const uid = userIdOverride || supabaseUser?.id || 'guest';
-      return `${baseKey}_${uid}`;
-    }
-
-    function loadUserScopedState(userIdOverride = null) {
-      courses = loadJson(getUserScopedStorageKey(COURSES_STORAGE_KEY, userIdOverride), DEFAULT_COURSES);
-      slideNotesMap = loadJson(getUserScopedStorageKey(NOTES_STORAGE_KEY, userIdOverride), {});
-    }
-
-    function saveUserScopedState(userIdOverride = null) {
-      saveJson(getUserScopedStorageKey(COURSES_STORAGE_KEY, userIdOverride), courses);
-      saveJson(getUserScopedStorageKey(NOTES_STORAGE_KEY, userIdOverride), slideNotesMap);
-    }
-
-    function setCloudSyncStatus(statusText, isError = false) {
-      lastCloudSyncError = isError ? statusText : null;
-      const el = document.getElementById('cloud-sync-status-text');
-      const dot = document.getElementById('cloud-sync-dot');
-      if (el) {
-        el.textContent = statusText;
-        el.className = isError ? 'text-red-500 font-semibold' : 'text-cozy-sage font-semibold';
-      }
-      if (dot && supabaseUser) {
-        dot.className = isError ? 'w-2 h-2 rounded-full bg-red-500' : 'w-2 h-2 rounded-full bg-cozy-sage';
-      }
-    }
-
     function showLandingAuthGate() {
       document.getElementById('landing-auth-gate')?.classList.remove('hidden');
       document.getElementById('authenticated-app-shell')?.classList.add('hidden');
-      hideLandingAlert();
-      updateAccountStatusUI();
       lucide.createIcons();
     }
 
     function showAuthenticatedAppShell() {
       document.getElementById('landing-auth-gate')?.classList.add('hidden');
       document.getElementById('authenticated-app-shell')?.classList.remove('hidden');
-      const shelfSearch = document.getElementById('shelf-search-input');
-      if (shelfSearch) shelfSearch.value = '';
-      updateAccountStatusUI();
+      updateAccountSessionUI();
       navigateToBookshelf();
       lucide.createIcons();
     }
 
     function switchLandingTab(tab) {
       hideLandingAlert();
-      const signinBtn = document.getElementById('landing-tab-signin');
-      const signupBtn = document.getElementById('landing-tab-signup');
-      if (signinBtn) {
-        signinBtn.className =
-          tab === 'signin'
-            ? 'py-2 rounded-xl bg-cozy-terracotta text-white transition'
-            : 'py-2 rounded-xl text-parchment-muted dark:text-cocoa-muted transition';
-      }
-      if (signupBtn) {
-        signupBtn.className =
-          tab === 'signup'
-            ? 'py-2 rounded-xl bg-cozy-sage text-white transition'
-            : 'py-2 rounded-xl text-parchment-muted dark:text-cocoa-muted transition';
-      }
-      document.getElementById('landing-form-signin')?.classList.toggle('hidden', tab !== 'signin');
-      document.getElementById('landing-form-signup')?.classList.toggle('hidden', tab !== 'signup');
+      const isSignIn = tab === 'signin';
+      document.getElementById('landing-tab-signin').className = isSignIn
+        ? 'py-2 rounded-xl bg-cozy-terracotta text-white transition'
+        : 'py-2 rounded-xl text-parchment-muted dark:text-cocoa-muted transition';
+      document.getElementById('landing-tab-signup').className = !isSignIn
+        ? 'py-2 rounded-xl bg-cozy-sage text-white transition'
+        : 'py-2 rounded-xl text-parchment-muted dark:text-cocoa-muted transition';
+      document.getElementById('landing-form-signin')?.classList.toggle('hidden', !isSignIn);
+      document.getElementById('landing-form-signup')?.classList.toggle('hidden', isSignIn);
     }
 
     async function handleLandingSignIn(e) {
       e.preventDefault();
       hideLandingAlert();
       if (!supabaseClient) {
-        showLandingAlert('Connection unavailable', 'Cloud authentication is not initialized yet.');
+        showLandingAlert('error', 'Cloud Unavailable', 'Could not reach Supabase Auth. Try Local Guest mode below.');
         return;
       }
-      const btn = document.getElementById('landing-signin-btn');
       const email = document.getElementById('landing-signin-email').value.trim();
       const password = document.getElementById('landing-signin-password').value;
-
+      const btn = document.getElementById('landing-signin-btn');
       btn.disabled = true;
       btn.textContent = 'Signing in...';
+
       try {
         const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) throw error;
@@ -957,8 +1164,7 @@
         showAuthenticatedAppShell();
         showToast(`Welcome back, ${getUserDisplayName()}!`, 'success', 'Signed In');
       } catch (err) {
-        const friendly = formatFriendlyAuthError(err.message);
-        showLandingAlert(friendly.title, friendly.msg, 'error');
+        showLandingAlert('error', 'Sign In Failed', formatFriendlyAuthError(err.message));
       } finally {
         btn.disabled = false;
         btn.textContent = 'Sign In to Study Desk';
@@ -969,44 +1175,42 @@
       e.preventDefault();
       hideLandingAlert();
       if (!supabaseClient) {
-        showLandingAlert('Connection unavailable', 'Cloud authentication is not initialized yet.');
+        showLandingAlert('error', 'Cloud Unavailable', 'Could not reach Supabase Auth.');
         return;
       }
-      const btn = document.getElementById('landing-signup-btn');
-      const name = document.getElementById('landing-signup-name').value.trim();
+      const displayName = document.getElementById('landing-signup-name').value.trim();
       const email = document.getElementById('landing-signup-email').value.trim();
       const password = document.getElementById('landing-signup-password').value;
-
+      const btn = document.getElementById('landing-signup-btn');
       btn.disabled = true;
       btn.textContent = 'Creating desk...';
+
       try {
         const { data, error } = await supabaseClient.auth.signUp({
           email,
           password,
-          options: { data: { display_name: name } }
+          options: {
+            data: { display_name: displayName },
+            emailRedirectTo: window.location.origin
+          }
         });
         if (error) throw error;
-
         if (data.session && data.user) {
           supabaseUser = data.user;
           guestModeActive = false;
           localStorage.removeItem(GUEST_MODE_KEY);
-          courses = [];
-          slideNotesMap = {};
-          saveUserScopedState(supabaseUser.id);
+          loadUserScopedState(supabaseUser.id);
           showAuthenticatedAppShell();
-          showToast(`Welcome to your new Study Desk, ${name}!`, 'success', 'Account Created');
+          showToast(`Welcome to your blank Study Desk, ${displayName}!`, 'success', 'Account Ready');
         } else {
           showLandingAlert(
-            'Check your email to confirm',
-            'We sent a verification link to your inbox. Click it, then sign in right here.',
-            'success'
+            'success',
+            'Check Your Email',
+            'We sent a confirmation link to your inbox. Click it to activate your Study Desk, then sign in.'
           );
-          switchLandingTab('signin');
         }
       } catch (err) {
-        const friendly = formatFriendlyAuthError(err.message);
-        showLandingAlert(friendly.title, friendly.msg, 'error');
+        showLandingAlert('error', 'Registration Failed', formatFriendlyAuthError(err.message));
       } finally {
         btn.disabled = false;
         btn.textContent = 'Create Blank Study Desk';
@@ -1015,29 +1219,20 @@
 
     async function handleForgotPassword() {
       hideLandingAlert();
-      if (!supabaseClient) return;
       const email = (document.getElementById('landing-signin-email')?.value || '').trim();
       if (!email) {
-        showLandingAlert(
-          'Enter your email first',
-          'Type your account email in the Email box above, then click "Forgot password?" to receive a reset link.',
-          'error'
-        );
-        document.getElementById('landing-signin-email')?.focus();
+        showLandingAlert('error', 'Enter Your Email First', 'Type your account email above, then click "Forgot password?".');
         return;
       }
-
+      if (!supabaseClient) return;
       try {
-        const redirectTo = window.location.origin + window.location.pathname;
-        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo });
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin
+        });
         if (error) throw error;
-        showLandingAlert(
-          'Password reset link sent',
-          `Check ${email} (including spam) for a password recovery link.`,
-          'success'
-        );
+        showLandingAlert('success', 'Reset Link Sent', `Check ${email} for your password recovery link.`);
       } catch (err) {
-        showLandingAlert('Could not send reset email', err.message, 'error');
+        showLandingAlert('error', 'Reset Failed', formatFriendlyAuthError(err.message));
       }
     }
 
@@ -1048,33 +1243,56 @@
     async function handleCompletePasswordReset(e) {
       e.preventDefault();
       if (!supabaseClient) return;
-      const btn = document.getElementById('save-new-password-btn');
       const newPassword = document.getElementById('new-reset-password-input').value;
-
+      const btn = document.getElementById('save-new-password-btn');
       btn.disabled = true;
-      btn.textContent = 'Updating...';
       try {
         const { error } = await supabaseClient.auth.updateUser({ password: newPassword });
         if (error) throw error;
         closeResetPasswordModal();
-        showToast('Your Study Desk password has been updated.', 'success', 'Password Updated');
+        showToast('Password updated successfully!', 'success', 'Security Updated');
       } catch (err) {
-        showToast(err.message, 'error', 'Update Failed');
+        showToast(err.message, 'error', 'Password Error');
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Update Password';
       }
     }
 
     function enterLocalGuestShelf() {
+      supabaseUser = null;
       guestModeActive = true;
       localStorage.setItem(GUEST_MODE_KEY, 'true');
       loadUserScopedState('guest');
       showAuthenticatedAppShell();
-      showToast('Opened Local Guest Study Desk (saved in this browser).', 'info', 'Guest Mode');
+    }
+
+    function openAuthModal() {
+      updateAccountSessionUI();
+      document.getElementById('auth-modal')?.classList.remove('hidden');
+    }
+
+    function closeAuthModal() {
+      document.getElementById('auth-modal')?.classList.add('hidden');
+    }
+
+    function updateAccountSessionUI() {
+      const label = document.getElementById('account-btn-label');
+      const emailEl = document.getElementById('active-session-email');
+      const dot = document.getElementById('cloud-sync-dot');
+      if (supabaseUser) {
+        const name = getUserDisplayName();
+        if (label) label.textContent = name;
+        if (emailEl) emailEl.textContent = `${name} (${supabaseUser.email})`;
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-cozy-sage shrink-0';
+      } else {
+        if (label) label.textContent = 'Guest';
+        if (emailEl) emailEl.textContent = 'Local Guest (Browser Storage Only)';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-cozy-ochre shrink-0';
+      }
     }
 
     async function signOutToLanding() {
+      closeAuthModal();
       clearTimeout(cloudSyncTimer);
       if (supabaseClient && supabaseUser) {
         saveUserScopedState(supabaseUser.id);
@@ -1088,45 +1306,79 @@
       localStorage.removeItem(GUEST_MODE_KEY);
       courses = [];
       slideNotesMap = {};
-      closeAuthModal();
+      activeCourseId = null;
+      splitState.openTabs = [];
+      splitState.activeTabItemId = null;
       showLandingAuthGate();
-      showToast('Signed out. Your desk is locked.', 'info', 'Signed Out');
-    }
-
-    function openAuthModal() {
-      updateAccountStatusUI();
-      document.getElementById('auth-modal')?.classList.remove('hidden');
-    }
-
-    function closeAuthModal() {
-      document.getElementById('auth-modal')?.classList.add('hidden');
-    }
-
-    function updateAccountStatusUI() {
-      const label = document.getElementById('account-btn-label');
-      const dot = document.getElementById('cloud-sync-dot');
-      const sessionEmail = document.getElementById('active-session-email');
-
-      if (supabaseUser) {
-        const name = getUserDisplayName();
-        if (label) label.textContent = name;
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-cozy-sage';
-        if (sessionEmail) sessionEmail.textContent = `${name} (${supabaseUser.email})`;
-      } else {
-        if (label) label.textContent = 'Guest';
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-cozy-ochre';
-        if (sessionEmail) sessionEmail.textContent = 'Local Guest (Browser Only)';
-      }
     }
 
     function persistCoursesAndScheduleCloudSync() {
-      const uid = supabaseUser?.id || 'guest';
-      saveUserScopedState(uid);
+      const scopeId = supabaseUser ? supabaseUser.id : 'guest';
+      saveUserScopedState(scopeId);
       if (!supabaseClient || !supabaseUser) return;
       clearTimeout(cloudSyncTimer);
       cloudSyncTimer = setTimeout(() => {
         syncAllCoursesToSupabase(true);
-      }, 250);
+      }, 350);
+    }
+
+    async function syncAllCoursesToSupabase(silent = true) {
+      if (!supabaseClient || !supabaseUser) return;
+      try {
+        const rows = courses.map((c, idx) => ({
+          user_id: supabaseUser.id,
+          course_id: c.id,
+          course_key: c.id,
+          title: c.title,
+          subtitle: c.subtitle || '',
+          progress: recalculateCourseProgress(c),
+          theme: c.theme || 'terracotta',
+          starred: Boolean(c.starred),
+          items: c.items || [],
+          notes: slideNotesMap || {},
+          sort_order: idx,
+          updated_at: new Date().toISOString()
+        }));
+
+        if (rows.length > 0) {
+          const { error } = await supabaseClient
+            .from('user_courses')
+            .upsert(rows, { onConflict: 'user_id,course_id' });
+          if (error) {
+            // Fallback if unique constraint is on (user_id, course_key) or missing
+            const { error: fallbackErr } = await supabaseClient
+              .from('user_courses')
+              .upsert(rows, { onConflict: 'user_id,course_key' });
+            if (fallbackErr) throw fallbackErr;
+          }
+        }
+
+        const keepIds = new Set(courses.map((c) => c.id));
+        const { data: existingRows } = await supabaseClient
+          .from('user_courses')
+          .select('course_id, course_key')
+          .eq('user_id', supabaseUser.id);
+
+        for (const r of existingRows || []) {
+          const cid = r.course_id || r.course_key;
+          if (cid && !keepIds.has(cid)) {
+            await supabaseClient
+              .from('user_courses')
+              .delete()
+              .eq('user_id', supabaseUser.id)
+              .or(`course_id.eq.${cid},course_key.eq.${cid}`);
+          }
+        }
+
+        if (!silent) {
+          showToast('Notebooks & files synced to your cloud account!', 'success', 'Cloud Synced');
+        }
+      } catch (err) {
+        console.warn('Cloud sync warning:', err);
+        if (!silent) {
+          showToast(`Sync failed: ${err.message}`, 'error', 'Sync Error');
+        }
+      }
     }
 
     async function pullCoursesFromSupabase() {
@@ -1138,139 +1390,63 @@
           .eq('user_id', supabaseUser.id)
           .order('sort_order', { ascending: true });
 
-        if (error) {
-          console.warn('Supabase pull warning:', error.message);
-          setCloudSyncStatus(`Cloud read error: ${error.message}`, true);
-          return;
-        }
-
+        if (error) throw error;
         if (Array.isArray(data) && data.length > 0) {
-          const restoredNotes = {};
           courses = data.map((row) => {
-            const items = Array.isArray(row.items) ? row.items : [];
-            if (row.notes && typeof row.notes === 'object') {
-              Object.assign(restoredNotes, row.notes);
-            }
-            const c = {
-              id: row.course_id,
-              title: row.title,
+            const courseObj = {
+              id: row.course_id || row.course_key || ('course-' + Date.now()),
+              title: row.title || 'Untitled Notebook',
               subtitle: row.subtitle || '',
               progress: row.progress || 0,
               theme: row.theme || 'terracotta',
               starred: Boolean(row.starred),
-              items
+              items: Array.isArray(row.items) ? row.items : []
             };
-            recalculateCourseProgress(c);
-            return c;
-          });
-          slideNotesMap = { ...slideNotesMap, ...restoredNotes };
-          saveUserScopedState(supabaseUser.id);
-          setCloudSyncStatus(`Synced (${courses.length} notebooks loaded)`, false);
-        } else {
-          // If cloud returned 0 rows but this user has local cached notebooks, push them up instead of erasing them
-          loadUserScopedState(supabaseUser.id);
-          if (courses.length > 0) {
-            await syncAllCoursesToSupabase(true);
-          } else {
-            setCloudSyncStatus('Connected (0 notebooks in cloud)', false);
-          }
-        }
-
-        if (!document.getElementById('bookshelf-view')?.classList.contains('hidden')) {
-          renderBookshelf();
-        }
-      } catch (err) {
-        console.warn('Pull courses exception:', err);
-        setCloudSyncStatus(`Cloud read error: ${err.message}`, true);
-      }
-    }
-
-    async function syncAllCoursesToSupabase(silent = true) {
-      if (!supabaseClient || !supabaseUser) return;
-      try {
-        const payload = courses.map((c, idx) => {
-          const courseNotes = {};
-          for (const it of c.items || []) {
-            if (slideNotesMap[it.fileId]?.length) {
-              courseNotes[it.fileId] = slideNotesMap[it.fileId];
+            recalculateCourseProgress(courseObj);
+            if (row.notes && typeof row.notes === 'object') {
+              slideNotesMap = { ...slideNotesMap, ...row.notes };
             }
-          }
-          return {
-            user_id: supabaseUser.id,
-            course_id: c.id,
-            course_key: c.id,
-            title: c.title,
-            subtitle: c.subtitle || '',
-            progress: recalculateCourseProgress(c),
-            theme: c.theme || 'terracotta',
-            starred: Boolean(c.starred),
-            items: Array.isArray(c.items) ? c.items : [],
-            notes: courseNotes,
-            sort_order: idx,
-            updated_at: new Date().toISOString()
-          };
-        });
-
-        if (payload.length > 0) {
-          let { error } = await supabaseClient
-            .from('user_courses')
-            .upsert(payload, { onConflict: 'user_id,course_id' });
-
-          // Fallback if user_courses lacks a composite unique constraint on (user_id, course_id)
-          if (error && /no unique or exclusion constraint matching/i.test(error.message)) {
-            await supabaseClient.from('user_courses').delete().eq('user_id', supabaseUser.id);
-            const retry = await supabaseClient.from('user_courses').insert(payload);
-            error = retry.error;
-          }
-
-          if (error) throw error;
+            return courseObj;
+          });
+          saveUserScopedState(supabaseUser.id);
         }
-        setCloudSyncStatus(`Last synced at ${new Date().toLocaleTimeString()}`, false);
-        if (!silent) showToast('Notebooks & files synced to your cloud account!', 'success', 'Cloud Synced');
       } catch (err) {
-        console.warn('Background cloud sync warning:', err.message);
-        setCloudSyncStatus(`Sync error: ${err.message}`, true);
-        showToast(`Cloud save failed: ${err.message}`, 'error', 'Cloud Sync Error');
+        console.warn('Cloud pull warning:', err);
       }
     }
 
-    async function uploadFileToSupabaseStorage(fileId, file) {
+    async function uploadStudyFileToCloud(fileId, file) {
       if (!supabaseClient || !supabaseUser) return null;
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-      const storagePath = `${supabaseUser.id}/${fileId}_${safeName}`;
-      const { error } = await supabaseClient.storage
-        .from(STORAGE_BUCKET)
-        .upload(storagePath, file, {
-          contentType: file.type || 'application/octet-stream',
-          upsert: true
-        });
-      if (error) {
-        console.warn('Cloud file upload warning:', error.message);
-        showToast(`File "${file.name}" saved locally, but cloud storage upload failed: ${error.message}`, 'error', 'Storage Bucket Warning');
+      try {
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]+/g, '_');
+        const path = `${supabaseUser.id}/${fileId}_${safeName}`;
+        const { error } = await supabaseClient.storage
+          .from(STORAGE_BUCKET)
+          .upload(path, file, { upsert: true, contentType: file.type || 'application/octet-stream' });
+        if (error) throw error;
+        return path;
+      } catch (err) {
+        console.warn('Storage upload warning:', err);
         return null;
       }
-      return storagePath;
     }
 
-    async function downloadFileFromSupabaseStorage(storagePath) {
-      if (!supabaseClient || !supabaseUser || !storagePath) return null;
-      const { data, error } = await supabaseClient.storage
-        .from(STORAGE_BUCKET)
-        .download(storagePath);
-      if (error || !data) {
-        console.warn('Cloud file download warning:', error?.message);
+    async function downloadStudyFileFromCloud(storagePath) {
+      if (!supabaseClient || !storagePath) return null;
+      try {
+        const { data, error } = await supabaseClient.storage
+          .from(STORAGE_BUCKET)
+          .download(storagePath);
+        if (error) throw error;
+        return data;
+      } catch (err) {
+        console.warn('Storage download warning:', err);
         return null;
       }
-      return data;
-    }
-
-    async function deleteFileFromSupabaseStorage(storagePath) {
-      if (!supabaseClient || !supabaseUser || !storagePath) return;
-      await supabaseClient.storage.from(STORAGE_BUCKET).remove([storagePath]);
     }
 
     // =========================================================================
-    // 4. INDEXEDDB LOCAL CACHE
+    // 4. INDEXEDDB LOCAL FILE CACHE
     // =========================================================================
     function openFilesDB() {
       return new Promise((resolve, reject) => {
@@ -1324,17 +1500,61 @@
     }
 
     // =========================================================================
-    // 5. BOOKSHELF VIEW (BLANK CANVAS + FULL GUI REORDERING)
+    // 5. BOOKSHELF VIEW & NOTEBOOK CARD MANAGEMENT
     // =========================================================================
+    function setMobileStudyTab(tab) {
+      const viewerMain = document.getElementById('study-center-main');
+      const docStage = document.getElementById('doc-viewer-stage');
+      const tabsBar = document.getElementById('open-tabs-bar');
+      const filesAside = document.getElementById('study-files-sidebar');
+      const notesSec = document.getElementById('margin-notes-section');
+      const aiAside = document.getElementById('ai-companion-drawer');
+      if (!viewerMain || !filesAside || !notesSec || !aiAside) return;
+
+      const btns = {
+        viewer: document.getElementById('mob-tab-viewer'),
+        files: document.getElementById('mob-tab-files'),
+        notes: document.getElementById('mob-tab-notes'),
+        ai: document.getElementById('mob-tab-ai')
+      };
+
+      Object.entries(btns).forEach(([k, btn]) => {
+        if (!btn) return;
+        btn.className =
+          k === tab
+            ? 'py-1.5 rounded-xl bg-cozy-terracotta text-white flex items-center justify-center gap-1 transition'
+            : 'py-1.5 rounded-xl text-parchment-muted dark:text-cocoa-muted flex items-center justify-center gap-1 transition';
+      });
+
+      filesAside.classList.toggle('hidden', tab !== 'files');
+      filesAside.classList.toggle('flex', tab === 'files');
+
+      aiAside.classList.toggle('hidden', tab !== 'ai');
+      aiAside.classList.toggle('flex', tab === 'ai');
+
+      const showCenter = tab === 'viewer' || tab === 'notes';
+      viewerMain.classList.toggle('hidden', !showCenter);
+      viewerMain.classList.toggle('flex', showCenter);
+
+      if (docStage) docStage.classList.toggle('hidden', tab === 'notes');
+      if (tabsBar) tabsBar.classList.toggle('hidden', tab === 'notes');
+      notesSec.classList.toggle('hidden', tab !== 'notes');
+      if (tab === 'notes') {
+        notesSec.classList.add('flex-1', 'overflow-y-auto');
+      } else {
+        notesSec.classList.remove('flex-1', 'overflow-y-auto');
+      }
+    }
+
     function navigateToBookshelf() {
       activeCourseId = null;
-      document.getElementById('bookshelf-view').classList.remove('hidden');
-      document.getElementById('study-room-view').classList.add('hidden');
-      document.getElementById('back-to-shelf-btn').classList.add('hidden');
-      document.getElementById('header-upload-btn').classList.add('hidden');
-      document.getElementById('header-ai-btn').classList.add('hidden');
-      document.getElementById('header-tools-btn').classList.add('hidden');
-      document.getElementById('header-new-course-btn').classList.remove('hidden');
+      document.getElementById('bookshelf-view')?.classList.remove('hidden');
+      document.getElementById('study-room-view')?.classList.add('hidden');
+      document.getElementById('back-to-shelf-btn')?.classList.add('hidden');
+      document.getElementById('header-upload-btn')?.classList.add('hidden');
+      document.getElementById('header-ai-btn')?.classList.add('hidden');
+      document.getElementById('header-tools-btn')?.classList.add('hidden');
+      document.getElementById('header-new-course-btn')?.classList.remove('hidden');
       document.getElementById('header-main-title').textContent = 'Study Desk';
       document.getElementById('header-subtitle').textContent = 'Personal Notebook Desk & Study Room';
       renderBookshelf();
@@ -1344,21 +1564,24 @@
       const course = courses.find((c) => c.id === courseId);
       if (!course) return;
       activeCourseId = course.id;
+      const pct = recalculateCourseProgress(course);
 
-      document.getElementById('bookshelf-view').classList.add('hidden');
-      document.getElementById('study-room-view').classList.remove('hidden');
-      document.getElementById('back-to-shelf-btn').classList.remove('hidden');
-      document.getElementById('header-upload-btn').classList.remove('hidden');
-      document.getElementById('header-ai-btn').classList.remove('hidden');
-      document.getElementById('header-tools-btn').classList.remove('hidden');
-      document.getElementById('header-new-course-btn').classList.add('hidden');
+      document.getElementById('bookshelf-view')?.classList.add('hidden');
+      document.getElementById('study-room-view')?.classList.remove('hidden');
+      document.getElementById('back-to-shelf-btn')?.classList.remove('hidden');
+      document.getElementById('header-upload-btn')?.classList.remove('hidden');
+      document.getElementById('header-ai-btn')?.classList.remove('hidden');
+      document.getElementById('header-tools-btn')?.classList.remove('hidden');
+      document.getElementById('header-new-course-btn')?.classList.add('hidden');
       document.getElementById('header-main-title').textContent = course.title;
-      document.getElementById('header-subtitle').textContent = `${recalculateCourseProgress(course)}% studied`;
+      document.getElementById('header-subtitle').textContent = `${pct}% studied`;
 
       const switcher = document.getElementById('workspace-course-switcher');
-      switcher.innerHTML = courses
-        .map((c) => `<option value="${escapeHTML(c.id)}" ${c.id === course.id ? 'selected' : ''}>${escapeHTML(c.title)}</option>`)
-        .join('');
+      if (switcher) {
+        switcher.innerHTML = courses
+          .map((c) => `<option value="${escapeHTML(c.id)}" ${c.id === course.id ? 'selected' : ''}>${escapeHTML(c.title)}</option>`)
+          .join('');
+      }
 
       splitState.openTabs = course.items.map((item) => ({
         itemId: item.id,
@@ -1370,13 +1593,10 @@
         storagePath: item.storagePath || null
       }));
       splitState.activeTabItemId = splitState.openTabs[0]?.itemId || null;
+      splitState.activePdfPageNum = 1;
+      splitState.activePptxSlideIndex = 0;
 
-      if (splitState.activeTabItemId && course.items[0] && !course.items[0].studied) {
-        course.items[0].studied = true;
-        recalculateCourseProgress(course);
-        persistCoursesAndScheduleCloudSync();
-      }
-
+      setMobileStudyTab('viewer');
       renderWorkspaceSidebar();
       renderOpenTabsBar();
       renderActiveDocument();
@@ -1386,8 +1606,8 @@
     function setShelfFilter(filter) {
       shelfFilter = filter;
       document.querySelectorAll('.shelf-filter-pill').forEach((btn) => {
-        const isMatch = btn.getAttribute('data-shelf-filter') === filter;
-        btn.className = isMatch
+        const active = btn.getAttribute('data-shelf-filter') === filter;
+        btn.className = active
           ? 'shelf-filter-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-cozy-terracotta text-white transition'
           : 'shelf-filter-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-parchment-surface dark:bg-cocoa-surface text-parchment-muted dark:text-cocoa-muted hover:text-parchment-text transition';
       });
@@ -1396,14 +1616,16 @@
 
     function setShelfLayout(layout) {
       shelfLayout = layout;
-      const gridBtn = document.getElementById('layout-btn-grid');
-      const listBtn = document.getElementById('layout-btn-list');
-      if (gridBtn && listBtn) {
-        gridBtn.className =
+      const gBtn = document.getElementById('layout-btn-grid');
+      const lBtn = document.getElementById('layout-btn-list');
+      if (gBtn) {
+        gBtn.className =
           layout === 'grid'
             ? 'px-2.5 py-1 rounded-full text-xs font-semibold bg-parchment-card dark:bg-cocoa-card shadow-xs'
             : 'px-2.5 py-1 rounded-full text-xs font-semibold text-parchment-muted dark:text-cocoa-muted';
-        listBtn.className =
+      }
+      if (lBtn) {
+        lBtn.className =
           layout === 'list'
             ? 'px-2.5 py-1 rounded-full text-xs font-semibold bg-parchment-card dark:bg-cocoa-card shadow-xs'
             : 'px-2.5 py-1 rounded-full text-xs font-semibold text-parchment-muted dark:text-cocoa-muted';
@@ -1413,26 +1635,29 @@
 
     function renderBookshelf() {
       const grid = document.getElementById('bookshelf-grid');
-      const statsEl = document.getElementById('shelf-stats-text');
       const greetingEl = document.getElementById('shelf-greeting-title');
+      const statsEl = document.getElementById('shelf-stats-text');
       if (!grid) return;
 
+      const displayName = getUserDisplayName();
       if (greetingEl) {
-        greetingEl.textContent = supabaseUser ? `${getUserDisplayName()}'s Study Desk` : 'Your Study Desk';
+        greetingEl.textContent = supabaseUser ? `${displayName}'s Study Desk` : 'Your Study Desk';
       }
 
-      courses.forEach((c) => recalculateCourseProgress(c));
-
-      const totalFiles = courses.reduce((acc, c) => acc + c.items.length, 0);
-      const totalFavs = courses.filter((c) => c.starred).length;
+      const totalFiles = courses.reduce((sum, c) => sum + (c.items?.length || 0), 0);
+      const starredCount = courses.filter((c) => c.starred).length;
       if (statsEl) {
-        statsEl.textContent = `${courses.length} ${courses.length === 1 ? 'notebook' : 'notebooks'} • ${totalFiles} study ${totalFiles === 1 ? 'file' : 'files'} • ${totalFavs} ${totalFavs === 1 ? 'favorite' : 'favorites'}`;
+        statsEl.textContent = `${courses.length} ${courses.length === 1 ? 'notebook' : 'notebooks'} • ${totalFiles} study ${totalFiles === 1 ? 'file' : 'files'} • ${starredCount} ${starredCount === 1 ? 'favorite' : 'favorites'}`;
       }
 
       const query = (document.getElementById('shelf-search-input')?.value || '').trim().toLowerCase();
       const sortBy = document.getElementById('shelf-sort-select')?.value || 'custom';
 
-      let list = [...courses];
+      let list = courses.map((c) => {
+        recalculateCourseProgress(c);
+        return c;
+      });
+
       if (shelfFilter === 'inprogress') list = list.filter((c) => c.progress < 100);
       if (shelfFilter === 'completed') list = list.filter((c) => c.progress >= 100);
       if (shelfFilter === 'starred') list = list.filter((c) => c.starred);
@@ -1441,27 +1666,29 @@
         list = list.filter((c) => c.title.toLowerCase().includes(query));
       }
 
-      if (sortBy === 'name') list.sort((a, b) => a.title.localeCompare(b.title));
-      if (sortBy === 'progress') list.sort((a, b) => b.progress - a.progress);
+      if (sortBy === 'name') {
+        list.sort((a, b) => a.title.localeCompare(b.title));
+      } else if (sortBy === 'progress') {
+        list.sort((a, b) => b.progress - a.progress);
+      }
 
       grid.className =
         shelfLayout === 'list'
           ? 'grid grid-cols-1 gap-3.5'
           : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5';
 
-      if (list.length === 0) {
+      if (courses.length === 0) {
         grid.innerHTML = `
-          <div class="col-span-full p-10 rounded-3xl border border-dashed border-parchment-border dark:border-cocoa-border bg-parchment-card/60 dark:bg-cocoa-card/60 text-center space-y-3">
+          <div class="col-span-full rounded-3xl border border-dashed border-parchment-border dark:border-cocoa-border bg-parchment-card/75 dark:bg-cocoa-card/65 p-10 text-center space-y-3">
             <div class="w-12 h-12 rounded-2xl bg-cozy-terracotta/15 text-cozy-terracotta flex items-center justify-center mx-auto">
               <i data-lucide="book-plus" class="w-6 h-6"></i>
             </div>
-            <h3 class="font-serif text-xl font-semibold">${courses.length === 0 ? 'Your bookshelf is a clean slate' : 'No matching notebooks'}</h3>
+            <h3 class="font-serif text-xl font-semibold">Your bookshelf is a clean slate</h3>
             <p class="text-xs text-parchment-muted dark:text-cocoa-muted max-w-md mx-auto leading-relaxed">
-              ${courses.length === 0 ? 'Create your first subject notebook to start organizing lecture slides, margin notes, and study sessions.' : 'Try clearing your search or switching shelf filter pills.'}
+              Create your first subject notebook to start organizing lecture slides, margin notes, and study sessions.
             </p>
-            <button type="button" onclick="openCourseEditorModal(null)" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-cozy-terracotta text-white text-xs font-semibold hover:opacity-95 transition shadow-xs">
-              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-              <span>Create First Notebook</span>
+            <button type="button" onclick="openCourseEditorModal(null)" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-cozy-terracotta text-white text-xs font-semibold hover:opacity-95 transition shadow-xs">
+              <i data-lucide="plus" class="w-4 h-4"></i> Create First Notebook
             </button>
           </div>
         `;
@@ -1469,29 +1696,33 @@
         return;
       }
 
+      if (list.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full rounded-3xl border border-dashed border-parchment-border dark:border-cocoa-border p-8 text-center text-xs text-parchment-muted dark:text-cocoa-muted">
+            No notebooks match your current filter or search.
+          </div>
+        `;
+        return;
+      }
+
       grid.innerHTML = list
         .map((course) => {
           const palette = NOTEBOOK_COVERS[course.theme] || NOTEBOOK_COVERS.terracotta;
-          const fileCount = course.items.length;
+          const fileCount = course.items?.length || 0;
 
           if (shelfLayout === 'list') {
             return `
-              <div draggable="true"
-                   data-course-card="${escapeHTML(course.id)}"
-                   class="group relative flex items-center justify-between gap-4 p-4 rounded-2xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border shadow-book hover:shadow-bookHover transition cursor-pointer">
-                <div class="flex items-center gap-3.5 min-w-0 flex-1" onclick="openStudyRoom('${escapeHTML(course.id)}')">
-                  <div class="w-4 h-12 rounded-full shrink-0" style="background:${palette.cover}; border-left: 4px solid ${palette.spine};"></div>
+              <div draggable="true" data-notebook-card="${escapeHTML(course.id)}" class="group relative flex items-center justify-between gap-4 p-4 rounded-2xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border shadow-book hover:shadow-bookHover transition">
+                <div onclick="openStudyRoom('${escapeHTML(course.id)}')" class="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer">
+                  <div class="w-3.5 h-12 rounded-full shrink-0" style="background:${palette.cover}"></div>
                   <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-1.5">
-                      ${course.starred ? '<span class="text-cozy-ochre text-xs">★</span>' : ''}
-                      <h4 class="font-serif text-base font-semibold truncate" dir="auto">${escapeHTML(course.title)}</h4>
-                    </div>
-                    <p class="text-xs text-parchment-muted dark:text-cocoa-muted truncate">${fileCount} ${fileCount === 1 ? 'file' : 'files'}</p>
+                    <h4 class="font-serif text-base font-semibold truncate group-hover:text-cozy-terracotta transition" dir="auto">${escapeHTML(course.title)}</h4>
+                    <p class="text-[11px] text-parchment-muted dark:text-cocoa-muted mt-0.5">${fileCount} ${fileCount === 1 ? 'file' : 'files'} • ${course.progress}% studied</p>
                   </div>
                 </div>
-                <div class="flex items-center gap-3 shrink-0">
-                  <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold ${palette.badge}">${course.progress}%</span>
-                  <button type="button" onclick="toggleCourseMenu(event, '${escapeHTML(course.id)}')" class="p-1.5 rounded-full hover:bg-parchment-surface dark:hover:bg-cocoa-surface text-parchment-muted dark:text-cocoa-muted">
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" onclick="toggleStarCourse('${escapeHTML(course.id)}')" class="p-1.5 rounded-full hover:bg-parchment-surface dark:hover:bg-cocoa-surface text-sm ${course.starred ? 'text-cozy-ochre' : 'text-parchment-muted'}">${course.starred ? '★' : '☆'}</button>
+                  <button type="button" onclick="toggleCourseMenu(event, '${escapeHTML(course.id)}')" class="p-1.5 rounded-full hover:bg-parchment-surface dark:hover:bg-cocoa-surface text-parchment-muted">
                     <i data-lucide="more-horizontal" class="w-4 h-4"></i>
                   </button>
                 </div>
@@ -1501,42 +1732,41 @@
           }
 
           return `
-            <div draggable="true"
-                 data-course-card="${escapeHTML(course.id)}"
-                 class="group relative flex rounded-3xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border shadow-book hover:shadow-bookHover transition overflow-visible">
-              <div onclick="openStudyRoom('${escapeHTML(course.id)}')" class="w-5 shrink-0 rounded-l-3xl cursor-pointer relative" style="background:${palette.spine};">
-                <div class="absolute inset-y-4 right-0 w-1 opacity-30 bg-white"></div>
-              </div>
+            <div draggable="true" data-notebook-card="${escapeHTML(course.id)}" class="group relative flex rounded-3xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border shadow-book hover:shadow-bookHover transition overflow-visible">
+              <!-- Cloth Book Spine -->
+              <div onclick="openStudyRoom('${escapeHTML(course.id)}')" class="w-4 rounded-l-3xl shrink-0 cursor-pointer" style="background:linear-gradient(180deg, ${palette.cover}, ${palette.spine})"></div>
 
-              <div class="flex-1 p-5 flex flex-col justify-between gap-4 min-w-0">
-                <div class="flex items-start justify-between gap-2">
-                  <div onclick="openStudyRoom('${escapeHTML(course.id)}')" class="cursor-pointer space-y-1 min-w-0 flex-1">
-                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${palette.badge}">
-                      <i data-lucide="book-open" class="w-3 h-3"></i>
-                      <span>${fileCount} ${fileCount === 1 ? 'file' : 'files'}</span>
+              <div class="flex-1 p-5 flex flex-col justify-between gap-5 min-w-0">
+                <div class="space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${palette.badge}">
+                      ${fileCount} ${fileCount === 1 ? 'lecture file' : 'lecture files'}
                     </span>
-                    <h4 class="font-serif text-lg font-semibold leading-snug pt-1 line-clamp-2 group-hover:text-cozy-terracotta transition" dir="auto">
+                    <div class="flex items-center gap-1">
+                      <button type="button" onclick="toggleStarCourse('${escapeHTML(course.id)}')" title="Favorite notebook" class="p-1 rounded-full hover:bg-parchment-surface dark:hover:bg-cocoa-surface text-sm ${course.starred ? 'text-cozy-ochre' : 'text-parchment-muted'}">
+                        ${course.starred ? '★' : '☆'}
+                      </button>
+                      <button type="button" onclick="toggleCourseMenu(event, '${escapeHTML(course.id)}')" title="Notebook options" class="p-1 rounded-full hover:bg-parchment-surface dark:hover:bg-cocoa-surface text-parchment-muted">
+                        <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div onclick="openStudyRoom('${escapeHTML(course.id)}')" class="cursor-pointer">
+                    <h4 class="font-serif text-lg font-semibold leading-snug group-hover:text-cozy-terracotta transition line-clamp-2" dir="auto">
                       ${escapeHTML(course.title)}
                     </h4>
                   </div>
-
-                  <div class="flex items-center gap-1 shrink-0">
-                    <button type="button" onclick="toggleStarCourse('${escapeHTML(course.id)}')" title="Favorite Notebook" class="p-1.5 rounded-full hover:bg-parchment-surface dark:hover:bg-cocoa-surface transition ${course.starred ? 'text-cozy-ochre' : 'text-parchment-muted/50 dark:text-cocoa-muted/50'}">
-                      ★
-                    </button>
-                    <button type="button" onclick="toggleCourseMenu(event, '${escapeHTML(course.id)}')" title="Notebook Options" class="p-1.5 rounded-full text-parchment-muted dark:text-cocoa-muted hover:bg-parchment-surface dark:hover:bg-cocoa-surface transition">
-                      <i data-lucide="more-horizontal" class="w-4 h-4"></i>
-                    </button>
-                  </div>
                 </div>
 
-                <div onclick="openStudyRoom('${escapeHTML(course.id)}')" class="cursor-pointer space-y-1.5 pt-1">
-                  <div class="flex items-center justify-between text-[11px] text-parchment-muted dark:text-cocoa-muted">
-                    <span>Study progress</span>
-                    <span class="font-semibold text-parchment-text dark:text-cocoa-text">${course.progress}%</span>
+                <!-- Ribbon Progress Bar -->
+                <div onclick="openStudyRoom('${escapeHTML(course.id)}')" class="cursor-pointer space-y-1.5">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="text-parchment-muted dark:text-cocoa-muted">Study Progress</span>
+                    <span class="font-mono font-semibold">${course.progress}%</span>
                   </div>
-                  <div class="h-2 w-full rounded-full bg-parchment-surface dark:bg-cocoa-surface overflow-hidden">
-                    <div class="h-full rounded-full transition-all duration-300" style="width:${course.progress}%; background:${palette.cover};"></div>
+                  <div class="h-1.5 w-full rounded-full bg-parchment-surface dark:bg-cocoa-surface overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-300" style="width:${course.progress}%;background:${palette.cover}"></div>
                   </div>
                 </div>
               </div>
@@ -1553,7 +1783,7 @@
 
     function buildCourseMenuHtml(course) {
       return `
-        <div id="course-menu-${escapeHTML(course.id)}" class="course-action-menu hidden absolute right-4 top-12 z-40 w-44 rounded-2xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border shadow-xl py-1.5 text-xs">
+        <div id="course-menu-${escapeHTML(course.id)}" class="course-action-menu hidden absolute right-4 top-12 z-40 w-44 rounded-2xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border shadow-2xl py-1.5 text-xs">
           <button type="button" onclick="openStudyRoom('${escapeHTML(course.id)}')" class="w-full px-3.5 py-1.5 text-left hover:bg-parchment-surface dark:hover:bg-cocoa-surface flex items-center gap-2">
             <i data-lucide="book-open" class="w-3.5 h-3.5 text-cozy-terracotta"></i> Open Study Room
           </button>
@@ -1568,47 +1798,10 @@
           </button>
           <div class="my-1 border-t border-parchment-border dark:border-cocoa-border"></div>
           <button type="button" onclick="deleteCourse('${escapeHTML(course.id)}')" class="w-full px-3.5 py-1.5 text-left text-red-500 hover:bg-red-500/10 flex items-center gap-2">
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Remove Notebook
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete Notebook
           </button>
         </div>
       `;
-    }
-
-    function bindNotebookDragEvents() {
-      const cards = document.querySelectorAll('[data-course-card]');
-      cards.forEach((card) => {
-        card.addEventListener('dragstart', () => {
-          draggedCourseId = card.getAttribute('data-course-card');
-          card.classList.add('notebook-dragging');
-        });
-        card.addEventListener('dragend', () => {
-          card.classList.remove('notebook-dragging');
-          document.querySelectorAll('.notebook-dragover').forEach((el) => el.classList.remove('notebook-dragover'));
-        });
-        card.addEventListener('dragover', (e) => {
-          e.preventDefault();
-          card.classList.add('notebook-dragover');
-        });
-        card.addEventListener('dragleave', () => {
-          card.classList.remove('notebook-dragover');
-        });
-        card.addEventListener('drop', (e) => {
-          e.preventDefault();
-          card.classList.remove('notebook-dragover');
-          const targetId = card.getAttribute('data-course-card');
-          if (!draggedCourseId || !targetId || draggedCourseId === targetId) return;
-          const fromIdx = courses.findIndex((c) => c.id === draggedCourseId);
-          const toIdx = courses.findIndex((c) => c.id === targetId);
-          if (fromIdx === -1 || toIdx === -1) return;
-          const [moved] = courses.splice(fromIdx, 1);
-          courses.splice(toIdx, 0, moved);
-          const sortSel = document.getElementById('shelf-sort-select');
-          if (sortSel) sortSel.value = 'custom';
-          persistCoursesAndScheduleCloudSync();
-          renderBookshelf();
-          showToast('Shelf order updated.', 'info', 'Shelf Saved');
-        });
-      });
     }
 
     function toggleCourseMenu(e, courseId) {
@@ -1642,21 +1835,48 @@
       const idx = courses.findIndex((x) => x.id === courseId);
       if (idx === -1) return;
       const c = courses[idx];
-      for (const item of c.items) {
+      for (const item of c.items || []) {
         await deleteFileBlobFromDB(item.fileId);
-        if (item.storagePath) await deleteFileFromSupabaseStorage(item.storagePath);
       }
       courses.splice(idx, 1);
       persistCoursesAndScheduleCloudSync();
       renderBookshelf();
-      if (supabaseClient && supabaseUser) {
-        await supabaseClient
-          .from('user_courses')
-          .delete()
-          .eq('user_id', supabaseUser.id)
-          .eq('course_id', courseId);
-      }
-      showToast(`Removed "${c.title}"`, 'info', 'Notebook Removed');
+      showToast(`Removed "${c.title}" from bookshelf.`, 'info', 'Notebook Removed');
+    }
+
+    function bindNotebookDragEvents() {
+      const cards = document.querySelectorAll('[data-notebook-card]');
+      cards.forEach((card) => {
+        card.addEventListener('dragstart', () => {
+          draggedCourseId = card.getAttribute('data-notebook-card');
+          card.classList.add('notebook-dragging');
+        });
+        card.addEventListener('dragend', () => {
+          card.classList.remove('notebook-dragging');
+          document.querySelectorAll('.notebook-dragover').forEach((el) => el.classList.remove('notebook-dragover'));
+        });
+        card.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          card.classList.add('notebook-dragover');
+        });
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('notebook-dragover');
+        });
+        card.addEventListener('drop', (e) => {
+          e.preventDefault();
+          card.classList.remove('notebook-dragover');
+          const targetId = card.getAttribute('data-notebook-card');
+          if (!draggedCourseId || !targetId || draggedCourseId === targetId) return;
+          const fromIdx = courses.findIndex((c) => c.id === draggedCourseId);
+          const toIdx = courses.findIndex((c) => c.id === targetId);
+          if (fromIdx === -1 || toIdx === -1) return;
+          const [moved] = courses.splice(fromIdx, 1);
+          courses.splice(toIdx, 0, moved);
+          document.getElementById('shelf-sort-select').value = 'custom';
+          persistCoursesAndScheduleCloudSync();
+          renderBookshelf();
+        });
+      });
     }
 
     function openCourseEditorModal(courseId) {
@@ -1670,7 +1890,7 @@
       if (courseId) {
         const c = courses.find((x) => x.id === courseId);
         if (!c) return;
-        titleEl.textContent = 'Customize Course';
+        titleEl.textContent = 'Customize Notebook';
         nameInput.value = c.title;
         themeSelect.value = c.theme || 'terracotta';
       } else {
@@ -1691,7 +1911,7 @@
       const theme = document.getElementById('edit-course-theme').value;
 
       if (!title) {
-        showToast('Please enter a course name.', 'error', 'Missing Course Name');
+        showToast('Please enter a course name.', 'error', 'Course Name Required');
         return;
       }
 
@@ -1700,14 +1920,15 @@
         if (c) {
           c.title = title;
           c.theme = theme;
+          const pct = recalculateCourseProgress(c);
           if (activeCourseId === c.id) {
             document.getElementById('header-main-title').textContent = c.title;
-            document.getElementById('header-subtitle').textContent = `${recalculateCourseProgress(c)}% studied`;
+            document.getElementById('header-subtitle').textContent = `${pct}% studied`;
           }
         }
       } else {
         courses.push({
-          id: 'nb-' + Date.now(),
+          id: 'course-' + Date.now(),
           title,
           subtitle: '',
           progress: 0,
@@ -1721,11 +1942,11 @@
       closeCourseEditorModal();
       renderBookshelf();
       if (activeCourseId) openStudyRoom(activeCourseId);
-      showToast(editingCourseId ? 'Course updated!' : 'New course created!', 'success', 'Saved');
+      showToast(editingCourseId ? 'Notebook updated!' : 'New course created!', 'success');
     }
 
     // =========================================================================
-    // 6. STUDY ROOM: FILES, OPERA-SAFE PDF.JS VIEWER & MARGIN NOTES
+    // 6. STUDY ROOM: FILES, TABS, OPERA-SAFE PDF.JS VIEWER & MARGIN NOTES
     // =========================================================================
     function getActiveCourse() {
       return courses.find((c) => c.id === activeCourseId) || null;
@@ -1755,15 +1976,25 @@
         .map((item) => {
           const isActive = splitState.activeTabItemId === item.id;
           const ext = (item.fileName.split('.').pop() || 'FILE').toUpperCase();
+          const itemPct = Math.round(getItemCompletionRatio(item) * 100);
+          const visitedCount = Array.isArray(item.visitedUnits) ? item.visitedUnits.length : 0;
+          const totalCount = Number(item.totalUnits) || 0;
+          const progressLabel = totalCount > 0 ? `${visitedCount}/${totalCount} • ${itemPct}%` : `${itemPct}%`;
           return `
             <div data-open-item="${escapeHTML(item.id)}" class="flex items-center justify-between gap-2 p-2.5 rounded-2xl border transition cursor-pointer ${
               isActive
                 ? 'bg-parchment-card dark:bg-cocoa-card border-cozy-terracotta shadow-xs'
                 : 'bg-parchment-card/70 dark:bg-cocoa-card/60 border-parchment-border dark:border-cocoa-border hover:border-cozy-terracotta/50'
             }">
-              <div class="min-w-0 flex-1">
+              <div class="min-w-0 flex-1 space-y-1">
                 <p class="text-xs font-semibold truncate ${isActive ? 'text-cozy-terracotta' : ''}">${escapeHTML(item.title)}</p>
-                <p class="text-[10px] text-parchment-muted dark:text-cocoa-muted truncate mt-0.5">${escapeHTML(item.fileName)}</p>
+                <div class="flex items-center gap-2 text-[10px] text-parchment-muted dark:text-cocoa-muted">
+                  <span class="truncate">${escapeHTML(item.fileName)}</span>
+                  <span class="shrink-0 font-mono font-semibold ${itemPct >= 100 ? 'text-cozy-sage' : 'text-cozy-ochre'}">${progressLabel}</span>
+                </div>
+                <div class="h-1 w-full rounded-full bg-parchment-surface dark:bg-cocoa-surface overflow-hidden">
+                  <div class="h-full rounded-full transition-all duration-300 ${itemPct >= 100 ? 'bg-cozy-sage' : 'bg-cozy-terracotta'}" style="width:${itemPct}%"></div>
+                </div>
               </div>
               <div class="flex items-center gap-1 shrink-0">
                 ${item.storagePath ? '<i data-lucide="cloud-check" class="w-3 h-3 text-cozy-sage" title="Synced to cloud"></i>' : ''}
@@ -1780,51 +2011,87 @@
       lucide.createIcons({ nodes: [container] });
     }
 
+    const PDF_UPLOAD_WARNING_DISMISSED_KEY = 'cozy_shelf_hide_pdf_upload_warning_v1';
+    let pendingDroppedFiles = null;
+
+    function triggerLectureFilePicker() {
+      const dismissed = localStorage.getItem(PDF_UPLOAD_WARNING_DISMISSED_KEY) === 'true';
+      if (dismissed) {
+        document.getElementById('file-upload-input')?.click();
+        return;
+      }
+      pendingDroppedFiles = null;
+      const modal = document.getElementById('pdf-upload-warning-modal');
+      const cb = document.getElementById('pdf-warning-dont-show-checkbox');
+      if (cb) cb.checked = false;
+      if (modal) {
+        modal.classList.remove('hidden');
+        lucide.createIcons({ nodes: [modal] });
+      }
+    }
+
+    async function closePdfUploadWarningModal(proceed) {
+      const modal = document.getElementById('pdf-upload-warning-modal');
+      const cb = document.getElementById('pdf-warning-dont-show-checkbox');
+      if (cb && cb.checked) {
+        localStorage.setItem(PDF_UPLOAD_WARNING_DISMISSED_KEY, 'true');
+      }
+      modal?.classList.add('hidden');
+
+      if (!proceed) {
+        pendingDroppedFiles = null;
+        return;
+      }
+
+      if (pendingDroppedFiles && pendingDroppedFiles.length > 0) {
+        const dropped = pendingDroppedFiles;
+        pendingDroppedFiles = null;
+        await handleFileUpload(dropped);
+      } else {
+        document.getElementById('file-upload-input')?.click();
+      }
+    }
+
     async function handleFileUpload(fileList) {
       const course = getActiveCourse();
       const files = Array.from(fileList || []);
       if (!course || !files.length) return;
 
       let lastItemId = null;
-      let cloudUploadedCount = 0;
 
-      for (const file of files) {
+      for (const uploadFile of files) {
         const fileId = 'file-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
         const itemId = 'item-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
 
-        await saveFileBlobToDB(fileId, file);
-        activeBlobUrls.set(fileId, URL.createObjectURL(file));
-
-        let storagePath = null;
-        if (supabaseClient && supabaseUser) {
-          storagePath = await uploadFileToSupabaseStorage(fileId, file);
-          if (storagePath) cloudUploadedCount++;
-        }
+        await saveFileBlobToDB(fileId, uploadFile);
+        activeBlobUrls.set(fileId, URL.createObjectURL(uploadFile));
+        const storagePath = await uploadStudyFileToCloud(fileId, uploadFile);
 
         course.items.push({
           id: itemId,
           courseId: course.id,
-          title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '),
+          title: uploadFile.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '),
           fileId,
-          fileName: file.name,
-          mimeType: file.type || 'application/octet-stream',
+          fileName: uploadFile.name,
+          mimeType: uploadFile.type || 'application/octet-stream',
           storagePath,
-          studied: false
+          studied: false,
+          visitedUnits: [],
+          totalUnits: 0
         });
         lastItemId = itemId;
       }
 
-      recalculateCourseProgress(course);
-      document.getElementById('header-subtitle').textContent = `${course.progress}% studied`;
+      const pct = recalculateCourseProgress(course);
+      document.getElementById('header-subtitle').textContent = `${pct}% studied`;
       persistCoursesAndScheduleCloudSync();
       renderWorkspaceSidebar();
       if (lastItemId) openStudyItem(lastItemId);
-
-      if (supabaseUser && cloudUploadedCount > 0) {
-        showToast(`Added ${files.length} file(s) and backed up to your cloud storage!`, 'success', 'Files Synced');
-      } else {
-        showToast(`Added ${files.length} ${files.length === 1 ? 'file' : 'files'} to course`, 'success', 'Files Added');
-      }
+      showToast(
+        `Added ${files.length} lecture ${files.length === 1 ? 'file' : 'files'} to your desk!`,
+        'success',
+        'Files Added'
+      );
     }
 
     async function deleteStudyItem(itemId) {
@@ -1838,18 +2105,15 @@
         URL.revokeObjectURL(activeBlobUrls.get(removed.fileId));
         activeBlobUrls.delete(removed.fileId);
       }
-      splitState.pdfDocCache.delete(removed.fileId);
-      splitState.pptxSlidesCache.delete(removed.fileId);
-      splitState.extractedDocTexts.delete(removed.fileId);
       await deleteFileBlobFromDB(removed.fileId);
-      if (removed.storagePath) {
-        await deleteFileFromSupabaseStorage(removed.storagePath);
+      if (supabaseClient && supabaseUser && removed.storagePath) {
+        supabaseClient.storage.from(STORAGE_BUCKET).remove([removed.storagePath]).catch(() => {});
       }
-      recalculateCourseProgress(course);
-      document.getElementById('header-subtitle').textContent = `${course.progress}% studied`;
+      const pct = recalculateCourseProgress(course);
+      document.getElementById('header-subtitle').textContent = `${pct}% studied`;
       persistCoursesAndScheduleCloudSync();
       renderWorkspaceSidebar();
-      showToast(`Removed "${removed.title}"`, 'info', 'File Removed');
+      showToast(`Removed "${removed.title}"`, 'info');
     }
 
     function openStudyItem(itemId) {
@@ -1857,13 +2121,6 @@
       if (!course) return;
       const item = course.items.find((i) => i.id === itemId);
       if (!item) return;
-
-      if (!item.studied) {
-        item.studied = true;
-        recalculateCourseProgress(course);
-        document.getElementById('header-subtitle').textContent = `${course.progress}% studied`;
-        persistCoursesAndScheduleCloudSync();
-      }
 
       if (!splitState.openTabs.some((t) => t.itemId === item.id)) {
         splitState.openTabs.push({
@@ -1879,6 +2136,7 @@
       splitState.activeTabItemId = item.id;
       splitState.activePptxSlideIndex = 0;
       splitState.activePdfPageNum = 1;
+      setMobileStudyTab('viewer');
       renderOpenTabsBar();
       renderWorkspaceSidebar();
       renderActiveDocument();
@@ -1926,21 +2184,19 @@
       lucide.createIcons({ nodes: [bar] });
     }
 
-    async function extractPdfTextFromDoc(pdfDoc, fileId) {
+    async function extractPdfTextWithPdfJs(pdfDoc, fileId) {
       if (splitState.extractedDocTexts.has(fileId)) return;
       try {
-        const maxPages = Math.min(pdfDoc.numPages, 35);
+        const maxPages = Math.min(pdfDoc.numPages, 25);
         const chunks = [];
         for (let p = 1; p <= maxPages; p++) {
           const page = await pdfDoc.getPage(p);
           const content = await page.getTextContent();
-          const line = content.items.map((it) => it.str).join(' ').trim();
-          if (line) chunks.push(`[Page ${p}] ${line}`);
+          const pageText = content.items.map((it) => it.str || '').join(' ').trim();
+          if (pageText) chunks.push(`[Page ${p}] ${pageText}`);
         }
         splitState.extractedDocTexts.set(fileId, chunks.join('\n\n'));
-      } catch (e) {
-        console.warn('PDF text extract warning:', e);
-      }
+      } catch (e) {}
     }
 
     async function renderPdfPageCanvas(pdfDoc, pageNum, zoom) {
@@ -1948,13 +2204,14 @@
       if (!canvas) return;
       const page = await pdfDoc.getPage(pageNum);
       const viewport = page.getViewport({ scale: zoom });
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = Math.floor(viewport.width * dpr);
-      canvas.height = Math.floor(viewport.height * dpr);
+      const outputScale = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(viewport.width * outputScale);
+      canvas.height = Math.floor(viewport.height * outputScale);
       canvas.style.width = `${Math.floor(viewport.width)}px`;
       canvas.style.height = `${Math.floor(viewport.height)}px`;
+
       const ctx = canvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(outputScale, 0, 0, outputScale, 0, 0);
       await page.render({ canvasContext: ctx, viewport }).promise;
     }
 
@@ -1986,7 +2243,7 @@
             </div>
             <h3 class="font-serif text-xl font-semibold" dir="auto">${escapeHTML(course.title)}</h3>
             <p class="text-xs text-parchment-muted dark:text-cocoa-muted mt-1 max-w-md leading-relaxed">
-              Upload or drop lecture slides (PDF, PPTX, DOCX, TXT) into this course, jot Margin Notes, and chat with your Study Companion.
+              Upload or drop lecture slides (PDF, PPTX, DOCX, TXT) into this notebook, jot margin notes, and chat with the Study Companion.
             </p>
           </div>
         `;
@@ -1995,15 +2252,9 @@
       }
 
       let blob = await getFileBlobFromDB(activeTab.fileId);
-      if (!blob && activeTab.storagePath && supabaseClient && supabaseUser) {
-        stage.innerHTML = `
-          <div class="flex-1 flex flex-col items-center justify-center p-8 text-center text-xs text-parchment-muted dark:text-cocoa-muted space-y-2">
-            <i data-lucide="cloud-download" class="w-6 h-6 text-cozy-sage animate-pulse"></i>
-            <p>Downloading <strong>${escapeHTML(activeTab.fileName)}</strong> from your cloud desk...</p>
-          </div>
-        `;
-        lucide.createIcons({ nodes: [stage] });
-        blob = await downloadFileFromSupabaseStorage(activeTab.storagePath);
+      if (!blob && activeTab.storagePath) {
+        stage.innerHTML = `<div class="p-6 text-xs text-parchment-muted dark:text-cocoa-muted">Fetching file from your cloud storage...</div>`;
+        blob = await downloadStudyFileFromCloud(activeTab.storagePath);
         if (blob) {
           await saveFileBlobToDB(activeTab.fileId, blob);
         }
@@ -2015,31 +2266,27 @@
         activeBlobUrls.set(activeTab.fileId, url);
       }
 
-      if (!url || !blob) {
-        stage.innerHTML = `<div class="p-6 text-xs text-red-500">Stored file not found. Re-upload ${escapeHTML(activeTab.fileName)} to view and sync it.</div>`;
+      if (!blob || !url) {
+        stage.innerHTML = `<div class="p-6 text-xs text-red-500">File not found locally or in cloud storage. Re-upload ${escapeHTML(activeTab.fileName)} to view it.</div>`;
         return;
       }
 
       const ext = (activeTab.fileName.split('.').pop() || '').toLowerCase();
 
-      // 1. Native PDF.js Canvas Viewer (Works in Opera, Opera GX, Chrome, Firefox, Edge & Safari without blob iframe blocking)
-      if (ext === 'pdf' || activeTab.mimeType === 'application/pdf') {
+      // 1. PDF via native PDF.js Canvas Renderer (works cleanly in Opera, Chrome, Firefox & Safari)
+      if ((ext === 'pdf' || activeTab.mimeType === 'application/pdf') && typeof pdfjsLib !== 'undefined') {
         try {
-          if (typeof pdfjsLib === 'undefined') {
-            throw new Error('PDF viewer library is still loading. Please try again in a moment.');
-          }
-          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-
           let pdfDoc = splitState.pdfDocCache.get(activeTab.fileId);
           if (!pdfDoc) {
             const arrayBuffer = await blob.arrayBuffer();
             pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
             splitState.pdfDocCache.set(activeTab.fileId, pdfDoc);
-            extractPdfTextFromDoc(pdfDoc, activeTab.fileId);
+            extractPdfTextWithPdfJs(pdfDoc, activeTab.fileId);
           }
 
           const pageNum = Math.max(1, Math.min(splitState.activePdfPageNum, pdfDoc.numPages));
           splitState.activePdfPageNum = pageNum;
+          recordSlideOrPageVisit(activeTab.itemId, pageNum, pdfDoc.numPages);
           const pageInput = document.getElementById('slide-note-page-input');
           if (pageInput) pageInput.value = pageNum;
 
@@ -2048,7 +2295,11 @@
               <span class="font-semibold truncate max-w-[200px] sm:max-w-xs">${escapeHTML(activeTab.fileName)}</span>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button type="button" onclick="stepPdfPage(-1)" ${pageNum <= 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded-full border border-parchment-border dark:border-cocoa-border disabled:opacity-40 hover:border-cozy-terracotta">← Prev</button>
-                <span class="font-mono font-semibold px-1.5">Page ${pageNum} / ${pdfDoc.numPages}</span>
+                <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-parchment-surface dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border font-mono font-semibold" title="Type a page number and press Enter to jump">
+                  <span>Page</span>
+                  <input type="number" min="1" max="${pdfDoc.numPages}" value="${pageNum}" onkeydown="if(event.key==='Enter'){jumpToPdfPage(this.value);this.blur();}" onchange="jumpToPdfPage(this.value)" onclick="this.select()" aria-label="Jump to PDF page" class="w-10 text-center bg-transparent border-b border-cozy-terracotta/60 focus:border-cozy-terracotta focus:outline-none text-cozy-terracotta font-bold" />
+                  <span>/ ${pdfDoc.numPages}</span>
+                </div>
                 <button type="button" onclick="stepPdfPage(1)" ${pageNum >= pdfDoc.numPages ? 'disabled' : ''} class="px-2.5 py-1 rounded-full border border-parchment-border dark:border-cocoa-border disabled:opacity-40 hover:border-cozy-terracotta">Next →</button>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -2072,44 +2323,12 @@
         return;
       }
 
-      // 2. DOCX via Mammoth.js
-      if (ext === 'docx' && typeof mammoth !== 'undefined') {
-        const result = await mammoth.convertToHtml({ arrayBuffer: await blob.arrayBuffer() });
-        splitState.extractedDocTexts.set(activeTab.fileId, result.value.replace(/<[^>]+>/g, ' '));
-        stage.innerHTML = `
-          <div class="flex-1 overflow-y-auto p-6">
-            <div class="max-w-3xl mx-auto p-6 rounded-3xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border prose dark:prose-invert max-w-none text-sm shadow-book">
-              ${result.value}
-            </div>
-          </div>
-        `;
-        return;
-      }
-
-      // 3. PPTX via JSZip
+      // 3. PPTX via JSZip (Visual Slide Canvas + Embedded Images/Tables + 1-Click Export to PDF)
       if (ext === 'pptx' && typeof JSZip !== 'undefined') {
         try {
           let slides = splitState.pptxSlidesCache.get(activeTab.fileId);
           if (!slides) {
-            const zip = await JSZip.loadAsync(await blob.arrayBuffer());
-            const slideFiles = Object.keys(zip.files)
-              .filter((n) => /^ppt\/slides\/slide\d+\.xml$/i.test(n))
-              .sort((a, b) => parseInt((a.match(/slide(\d+)/i) || [0, 0])[1], 10) - parseInt((b.match(/slide(\d+)/i) || [0, 0])[1], 10));
-            slides = [];
-            const parser = new DOMParser();
-            for (let i = 0; i < slideFiles.length; i++) {
-              const p = slideFiles[i];
-              const slideNum = parseInt((p.match(/slide(\d+)/i) || [0, i + 1])[1], 10);
-              const doc = parser.parseFromString(await zip.files[p].async('string'), 'application/xml');
-              const paras = Array.from(doc.getElementsByTagName('a:p'))
-                .map((el) => Array.from(el.getElementsByTagName('a:t')).map((t) => t.textContent || '').join('').trim())
-                .filter(Boolean);
-              slides.push({
-                slideNum,
-                title: paras[0] || `Slide ${slideNum}`,
-                body: paras.slice(1)
-              });
-            }
+            slides = await parsePptxToVisualSlides(blob);
             splitState.pptxSlidesCache.set(activeTab.fileId, slides);
             splitState.extractedDocTexts.set(
               activeTab.fileId,
@@ -2118,36 +2337,74 @@
           }
 
           if (slides.length === 0) {
-            stage.innerHTML = `<div class="p-6 text-xs text-parchment-muted dark:text-cocoa-muted">No slide XML text found inside ${escapeHTML(activeTab.fileName)}.</div>`;
+            stage.innerHTML = `<div class="p-6 text-xs text-parchment-muted dark:text-cocoa-muted">No slides found inside ${escapeHTML(activeTab.fileName)}.</div>`;
             return;
           }
 
           const idx = Math.max(0, Math.min(splitState.activePptxSlideIndex, slides.length - 1));
           splitState.activePptxSlideIndex = idx;
           const slide = slides[idx];
-          document.getElementById('slide-note-page-input').value = slide.slideNum;
+          recordSlideOrPageVisit(activeTab.itemId, idx + 1, slides.length);
+          const pageInput = document.getElementById('slide-note-page-input');
+          if (pageInput) pageInput.value = slide.slideNum;
+
+          const isVisual = splitState.pptxViewMode === 'visual';
+          const canvasWidthPx = Math.round(760 * splitState.pptxZoom);
+          const canvasHeightPx = Math.round(canvasWidthPx / (slide.aspectRatio || 16 / 9));
 
           stage.innerHTML = `
-            <div class="px-4 py-2 bg-parchment-card dark:bg-cocoa-card border-b border-parchment-border dark:border-cocoa-border flex items-center justify-between gap-2 text-xs shrink-0">
-              <span class="text-parchment-muted dark:text-cocoa-muted truncate">${escapeHTML(activeTab.fileName)} (Extracted Slide Text)</span>
+            <div class="px-4 py-2 bg-parchment-card dark:bg-cocoa-card border-b border-parchment-border dark:border-cocoa-border flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+              <span class="font-semibold truncate max-w-[170px] sm:max-w-[220px]">${escapeHTML(activeTab.fileName)}</span>
+
               <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" onclick="stepPptxSlide(-1)" ${idx === 0 ? 'disabled' : ''} class="px-3 py-1 rounded-full border border-parchment-border dark:border-cocoa-border disabled:opacity-40 hover:border-cozy-terracotta">← Prev</button>
-                <span class="font-mono font-semibold px-1">${slide.slideNum} / ${slides.length}</span>
-                <button type="button" onclick="stepPptxSlide(1)" ${idx === slides.length - 1 ? 'disabled' : ''} class="px-3 py-1 rounded-full border border-parchment-border dark:border-cocoa-border disabled:opacity-40 hover:border-cozy-terracotta">Next →</button>
+                <button type="button" onclick="stepPptxSlide(-1)" ${idx === 0 ? 'disabled' : ''} class="px-2.5 py-1 rounded-full border border-parchment-border dark:border-cocoa-border disabled:opacity-40 hover:border-cozy-terracotta">← Prev</button>
+                <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-parchment-surface dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border font-mono font-semibold" title="Type a slide number and press Enter to jump">
+                  <span>Slide</span>
+                  <input type="number" min="1" max="${slides.length}" value="${slide.slideNum}" onkeydown="if(event.key==='Enter'){jumpToPptxSlide(this.value);this.blur();}" onchange="jumpToPptxSlide(this.value)" onclick="this.select()" aria-label="Jump to slide number" class="w-10 text-center bg-transparent border-b border-cozy-terracotta/60 focus:border-cozy-terracotta focus:outline-none text-cozy-terracotta font-bold" />
+                  <span>/ ${slides.length}</span>
+                </div>
+                <button type="button" onclick="stepPptxSlide(1)" ${idx === slides.length - 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded-full border border-parchment-border dark:border-cocoa-border disabled:opacity-40 hover:border-cozy-terracotta">Next →</button>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="togglePptxViewMode()" class="px-2.5 py-1 rounded-full border border-parchment-border dark:border-cocoa-border text-[11px] font-semibold hover:border-cozy-terracotta transition">
+                  ${isVisual ? 'Text View' : 'Slide View'}
+                </button>
+                ${
+                  isVisual
+                    ? `<button type="button" onclick="changePptxZoom(-0.15)" class="px-2 py-0.5 rounded-lg border border-parchment-border dark:border-cocoa-border font-mono font-bold hover:border-cozy-terracotta" title="Zoom Out">−</button>
+                       <span class="font-mono text-[11px] w-10 text-center">${Math.round(splitState.pptxZoom * 100)}%</span>
+                       <button type="button" onclick="changePptxZoom(0.15)" class="px-2 py-0.5 rounded-lg border border-parchment-border dark:border-cocoa-border font-mono font-bold hover:border-cozy-terracotta" title="Zoom In">+</button>`
+                    : ''
+                }
+                <button type="button" onclick="exportActivePptxToPdf()" id="export-pptx-pdf-btn" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-cozy-terracotta text-white text-[11px] font-semibold hover:opacity-95 transition shadow-xs" title="Convert & Download as PDF">
+                  <i data-lucide="file-down" class="w-3 h-3"></i>
+                  <span>Save PDF</span>
+                </button>
               </div>
             </div>
-            <div class="flex-1 overflow-y-auto p-6 flex items-center justify-center">
-              <div class="w-full max-w-2xl p-7 rounded-3xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border shadow-book space-y-4">
-                <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-cozy-terracotta/15 text-cozy-terracotta">Slide ${slide.slideNum}</span>
-                <h3 class="font-serif text-2xl font-semibold" dir="auto">${escapeHTML(slide.title)}</h3>
-                <ul class="space-y-2 text-sm list-disc pl-5" dir="auto">
-                  ${slide.body.map((b) => `<li>${escapeHTML(b)}</li>`).join('')}
-                </ul>
-              </div>
-            </div>
+
+            ${
+              isVisual
+                ? `<div class="flex-1 overflow-auto p-4 sm:p-6 flex justify-center items-start bg-parchment-surface/40 dark:bg-black/25">
+                     <div style="width:${canvasWidthPx}px;min-height:${canvasHeightPx}px;" class="relative rounded-2xl shadow-book bg-white text-slate-900 overflow-hidden shrink-0 select-text border border-parchment-border/60">
+                       ${slide.visualHtml}
+                     </div>
+                   </div>`
+                : `<div class="flex-1 overflow-y-auto p-6 flex items-start justify-center">
+                     <div class="w-full max-w-2xl p-7 rounded-3xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border shadow-book space-y-4">
+                       <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-cozy-terracotta/15 text-cozy-terracotta">Slide ${slide.slideNum}</span>
+                       <h3 class="font-serif text-2xl font-semibold" dir="auto">${escapeHTML(slide.title)}</h3>
+                       <ul class="space-y-2 text-sm list-disc pl-5" dir="auto">
+                         ${slide.body.map((b) => `<li>${escapeHTML(b)}</li>`).join('')}
+                       </ul>
+                     </div>
+                   </div>`
+            }
           `;
+          lucide.createIcons({ nodes: [stage] });
         } catch (err) {
-          stage.innerHTML = `<div class="p-6 text-xs text-red-500">Could not extract PPTX slides: ${escapeHTML(err.message)}</div>`;
+          stage.innerHTML = `<div class="p-6 text-xs text-red-500">Could not render PPTX slides: ${escapeHTML(err.message)}</div>`;
         }
         return;
       }
@@ -2155,6 +2412,7 @@
       // 4. Plain text / Markdown / CSV
       const text = await blob.text();
       splitState.extractedDocTexts.set(activeTab.fileId, text);
+      recordSlideOrPageVisit(activeTab.itemId, 1, 1);
       stage.innerHTML = `
         <div class="flex-1 overflow-y-auto p-6">
           <pre class="max-w-3xl mx-auto p-6 rounded-3xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border whitespace-pre-wrap font-mono text-xs shadow-book">${escapeHTML(text)}</pre>
@@ -2171,6 +2429,497 @@
       renderActiveDocument();
     }
 
+    function jumpToPdfPage(rawPage) {
+      const activeTab = splitState.openTabs.find((t) => t.itemId === splitState.activeTabItemId);
+      if (!activeTab) return;
+      const pdfDoc = splitState.pdfDocCache.get(activeTab.fileId);
+      if (!pdfDoc) return;
+      const parsed = parseInt(rawPage, 10);
+      if (Number.isNaN(parsed)) return;
+      splitState.activePdfPageNum = Math.max(1, Math.min(parsed, pdfDoc.numPages));
+      renderActiveDocument();
+    }
+
+    function jumpToPptxSlide(rawSlide) {
+      const activeTab = splitState.openTabs.find((t) => t.itemId === splitState.activeTabItemId);
+      if (!activeTab) return;
+      const slides = splitState.pptxSlidesCache.get(activeTab.fileId) || [];
+      if (!slides.length) return;
+      const parsed = parseInt(rawSlide, 10);
+      if (Number.isNaN(parsed)) return;
+      splitState.activePptxSlideIndex = Math.max(0, Math.min(parsed - 1, slides.length - 1));
+      renderActiveDocument();
+    }
+
+    function closeAnyOpenModal() {
+      const modalClosers = [
+        ['course-editor-modal', closeCourseEditorModal],
+        ['auth-modal', closeAuthModal],
+        ['study-tools-modal', closeStudyToolsModal],
+        ['reset-password-modal', closeResetPasswordModal],
+        ['focus-timer-modal', closeFocusTimerModal],
+        ['pdf-upload-warning-modal', () => closePdfUploadWarningModal(false)]
+      ];
+      let closedAny = false;
+      for (const [id, closeFn] of modalClosers) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) {
+          closeFn();
+          closedAny = true;
+        }
+      }
+      document.querySelectorAll('.course-action-menu').forEach((m) => m.classList.add('hidden'));
+      return closedAny;
+    }
+
+    function focusMarginNotesInput() {
+      if (!activeCourseId) return;
+      if (window.innerWidth < 1024) {
+        setMobileStudyTab('notes');
+      }
+      const drawerBody = document.getElementById('notes-drawer-body');
+      if (drawerBody?.classList.contains('hidden')) {
+        drawerBody.classList.remove('hidden');
+      }
+      const noteInput = document.getElementById('slide-note-text-input');
+      if (noteInput) {
+        noteInput.focus();
+        noteInput.select();
+      }
+    }
+
+    function handleGlobalStudyKeydown(e) {
+      const target = e.target;
+      const tag = target?.tagName || '';
+      const isTyping =
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        Boolean(target?.isContentEditable);
+
+      // Esc closes any open modal (and blurs active input if no modal is open)
+      if (e.key === 'Escape') {
+        const closed = closeAnyOpenModal();
+        if (!closed && isTyping && typeof target.blur === 'function') {
+          target.blur();
+        }
+        return;
+      }
+
+      if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      // Ignore slide/note shortcuts while a modal dialog is open
+      const hasOpenModal = [
+        'course-editor-modal',
+        'auth-modal',
+        'study-tools-modal',
+        'reset-password-modal',
+        'focus-timer-modal',
+        'pdf-upload-warning-modal'
+      ].some((id) => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+      if (hasOpenModal) return;
+
+      // Only run slide/notes shortcuts inside the Study Room
+      if (!activeCourseId) return;
+
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        const activeTab = splitState.openTabs.find((t) => t.itemId === splitState.activeTabItemId);
+        if (!activeTab) return;
+        const delta = e.key === 'ArrowRight' ? 1 : -1;
+        if (splitState.pdfDocCache.has(activeTab.fileId)) {
+          e.preventDefault();
+          stepPdfPage(delta);
+        } else if (splitState.pptxSlidesCache.has(activeTab.fileId)) {
+          e.preventDefault();
+          stepPptxSlide(delta);
+        }
+        return;
+      }
+
+      if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        focusMarginNotesInput();
+      }
+    }
+
+    function togglePptxViewMode() {
+      splitState.pptxViewMode = splitState.pptxViewMode === 'visual' ? 'text' : 'visual';
+      renderActiveDocument();
+    }
+
+    function changePptxZoom(delta) {
+      splitState.pptxZoom = Math.max(0.6, Math.min(1.8, Number((splitState.pptxZoom + delta).toFixed(2))));
+      renderActiveDocument();
+    }
+
+    async function parsePptxToVisualSlides(blob) {
+      const zip = await JSZip.loadAsync(await blob.arrayBuffer());
+      const parser = new DOMParser();
+
+      let slideW = 12192000; // Default 16:9 widescreen EMU
+      let slideH = 6858000;
+      if (zip.files['ppt/presentation.xml']) {
+        const presDoc = parser.parseFromString(await zip.files['ppt/presentation.xml'].async('string'), 'application/xml');
+        const sldSz = presDoc.getElementsByTagName('p:sldSz')[0];
+        if (sldSz) {
+          slideW = parseInt(sldSz.getAttribute('cx') || '12192000', 10);
+          slideH = parseInt(sldSz.getAttribute('cy') || '6858000', 10);
+        }
+      }
+      const aspectRatio = slideW / slideH;
+
+      const MIME_MAP = {
+        png: 'image/png',
+        jpg: 'image/jpeg',
+        jpeg: 'image/jpeg',
+        gif: 'image/gif',
+        webp: 'image/webp',
+        svg: 'image/svg+xml'
+      };
+      const mediaDataUrls = new Map();
+      for (const mPath of Object.keys(zip.files).filter((n) => /^ppt\/media\//i.test(n))) {
+        const fileName = mPath.split('/').pop() || '';
+        const ext = (fileName.split('.').pop() || '').toLowerCase();
+        if (MIME_MAP[ext]) {
+          const b64 = await zip.files[mPath].async('base64');
+          mediaDataUrls.set(fileName, `data:${MIME_MAP[ext]};base64,${b64}`);
+        }
+      }
+
+      const slideFiles = Object.keys(zip.files)
+        .filter((n) => /^ppt\/slides\/slide\d+\.xml$/i.test(n))
+        .sort(
+          (a, b) =>
+            parseInt((a.match(/slide(\d+)/i) || [0, 0])[1], 10) -
+            parseInt((b.match(/slide(\d+)/i) || [0, 0])[1], 10)
+        );
+
+      const slides = [];
+      for (let i = 0; i < slideFiles.length; i++) {
+        const p = slideFiles[i];
+        const slideNum = parseInt((p.match(/slide(\d+)/i) || [0, i + 1])[1], 10);
+        const doc = parser.parseFromString(await zip.files[p].async('string'), 'application/xml');
+
+        const relMap = new Map();
+        const relsPath = `ppt/slides/_rels/slide${slideNum}.xml.rels`;
+        if (zip.files[relsPath]) {
+          const relsDoc = parser.parseFromString(await zip.files[relsPath].async('string'), 'application/xml');
+          for (const rel of Array.from(relsDoc.getElementsByTagName('Relationship'))) {
+            const id = rel.getAttribute('Id');
+            const target = rel.getAttribute('Target') || '';
+            const mName = target.split('/').pop() || '';
+            if (id && mName) {
+              relMap.set(id, { name: mName, dataUrl: mediaDataUrls.get(mName) || null });
+            }
+          }
+        }
+
+        const layers = [];
+        const plainTexts = [];
+        const slideImages = [];
+        const slideTables = [];
+        const spTree = doc.getElementsByTagName('p:spTree')[0];
+
+        const getBox = (node) => {
+          const xfrm = node?.getElementsByTagName('a:xfrm')[0];
+          const off = xfrm?.getElementsByTagName('a:off')[0];
+          const ext = xfrm?.getElementsByTagName('a:ext')[0];
+          if (!off || !ext) return null;
+          const x = parseInt(off.getAttribute('x') || '0', 10);
+          const y = parseInt(off.getAttribute('y') || '0', 10);
+          const cx = parseInt(ext.getAttribute('cx') || '0', 10);
+          const cy = parseInt(ext.getAttribute('cy') || '0', 10);
+          if (cx <= 0 || cy <= 0) return null;
+          return {
+            left: (x / slideW) * 100,
+            top: (y / slideH) * 100,
+            width: (cx / slideW) * 100,
+            height: (cy / slideH) * 100
+          };
+        };
+
+        const expandNodes = (container) => {
+          const out = [];
+          if (!container) return out;
+          for (const child of Array.from(container.children)) {
+            if (child.tagName === 'mc:AlternateContent') {
+              const chosen =
+                child.getElementsByTagName('mc:Fallback')[0] ||
+                child.getElementsByTagName('mc:Choice')[0];
+              if (chosen) out.push(...expandNodes(chosen));
+            } else {
+              out.push(child);
+            }
+          }
+          return out;
+        };
+
+        const walkTree = (container, offX = 0, offY = 0, scX = 1, scY = 1) => {
+          for (const node of expandNodes(container)) {
+            const tag = node.tagName || '';
+
+            if (tag === 'p:grpSp') {
+              const grpXfrm = node.getElementsByTagName('p:grpSpPr')[0]?.getElementsByTagName('a:xfrm')[0];
+              if (grpXfrm) {
+                const off = grpXfrm.getElementsByTagName('a:off')[0];
+                const ext = grpXfrm.getElementsByTagName('a:ext')[0];
+                const chOff = grpXfrm.getElementsByTagName('a:chOff')[0];
+                const chExt = grpXfrm.getElementsByTagName('a:chExt')[0];
+                const gx = parseInt(off?.getAttribute('x') || '0', 10);
+                const gy = parseInt(off?.getAttribute('y') || '0', 10);
+                const gcx = parseInt(ext?.getAttribute('cx') || '1', 10);
+                const gcy = parseInt(ext?.getAttribute('cy') || '1', 10);
+                const cx0 = parseInt(chOff?.getAttribute('x') || '0', 10);
+                const cy0 = parseInt(chOff?.getAttribute('y') || '0', 10);
+                const ccx = parseInt(chExt?.getAttribute('cx') || String(gcx), 10) || gcx;
+                const ccy = parseInt(chExt?.getAttribute('cy') || String(gcy), 10) || gcy;
+                const nx = scX * (gcx / ccx);
+                const ny = scY * (gcy / ccy);
+                walkTree(node, offX + gx * scX - cx0 * nx, offY + gy * scY - cy0 * ny, nx, ny);
+              } else {
+                walkTree(node, offX, offY, scX, scY);
+              }
+              continue;
+            }
+
+            const rawBox = getBox(node);
+            const left = rawBox ? ((offX + (rawBox.left / 100) * slideW * scX) / slideW) * 100 : 6;
+            const top = rawBox ? ((offY + (rawBox.top / 100) * slideH * scY) / slideH) * 100 : 8 + layers.length * 14;
+            const width = rawBox ? rawBox.width * scX : 88;
+            const height = rawBox ? rawBox.height * scY : 12;
+
+            if (tag === 'p:pic') {
+              const blip = node.getElementsByTagName('a:blip')[0];
+              const embedId = blip ? blip.getAttribute('r:embed') : null;
+              const media = embedId ? relMap.get(embedId) : null;
+              if (media?.dataUrl) {
+                slideImages.push({
+                  dataUrl: media.dataUrl,
+                  name: media.name,
+                  left,
+                  top,
+                  width,
+                  height
+                });
+                layers.push(
+                  `<div style="position:absolute;left:${left.toFixed(2)}%;top:${top.toFixed(2)}%;width:${width.toFixed(2)}%;height:${height.toFixed(2)}%;">
+                    <img src="${media.dataUrl}" alt="${escapeHTML(media.name)}" class="w-full h-full object-contain" />
+                  </div>`
+                );
+              }
+            } else if (tag === 'p:graphicFrame') {
+              const tbl = node.getElementsByTagName('a:tbl')[0];
+              if (tbl) {
+                const trs = Array.from(tbl.getElementsByTagName('a:tr'));
+                const parsedRows = [];
+                let html = `<div style="position:absolute;left:${left.toFixed(2)}%;top:${top.toFixed(2)}%;width:${width.toFixed(2)}%;height:${height.toFixed(2)}%;overflow:auto;"><table class="w-full border-collapse border border-slate-300 text-[11px] bg-white text-slate-900">`;
+                trs.forEach((tr, rIdx) => {
+                  const rowCells = [];
+                  html += '<tr>';
+                  Array.from(tr.getElementsByTagName('a:tc')).forEach((tc) => {
+                    const txt = Array.from(tc.getElementsByTagName('a:t')).map((t) => t.textContent || '').join(' ').trim();
+                    if (txt) plainTexts.push(txt);
+                    rowCells.push(txt);
+                    const cellTag = rIdx === 0 ? 'th' : 'td';
+                    html += `<${cellTag} class="border border-slate-300 px-1.5 py-1 text-left ${rIdx === 0 ? 'bg-slate-100 font-bold' : ''}">${escapeHTML(txt)}</${cellTag}>`;
+                  });
+                  parsedRows.push(rowCells);
+                  html += '</tr>';
+                });
+                html += '</table></div>';
+                slideTables.push({ rows: parsedRows, left, top, width, height });
+                layers.push(html);
+              }
+            } else if (tag === 'p:sp') {
+              const ph = node.getElementsByTagName('p:ph')[0];
+              const phType = ph ? ph.getAttribute('type') || '' : '';
+              const isTitle = phType === 'title' || phType === 'ctrTitle';
+
+              const spPr = node.getElementsByTagName('p:spPr')[0];
+              const fillSrgb = spPr?.getElementsByTagName('a:solidFill')[0]?.getElementsByTagName('a:srgbClr')[0];
+              const bgColor = fillSrgb ? `#${fillSrgb.getAttribute('val')}` : 'transparent';
+
+              const pNodes = Array.from(node.getElementsByTagName('a:p'));
+              const paraLines = [];
+              for (const pNode of pNodes) {
+                const runs = Array.from(pNode.getElementsByTagName('a:r'));
+                let linePlain = '';
+                let lineRich = '';
+                if (runs.length > 0) {
+                  for (const r of runs) {
+                    const rTxt = Array.from(r.getElementsByTagName('a:t')).map((t) => t.textContent || '').join('');
+                    if (!rTxt) continue;
+                    linePlain += rTxt;
+                    const rPr = r.getElementsByTagName('a:rPr')[0];
+                    const isBold = rPr && rPr.getAttribute('b') === '1';
+                    const clr = rPr?.getElementsByTagName('a:srgbClr')[0]?.getAttribute('val');
+                    const colorCss = clr ? `#${clr}` : isTitle ? '#9E4C33' : '#1E293B';
+                    lineRich += `<span style="color:${colorCss};font-weight:${isBold || isTitle ? '700' : '400'};">${escapeHTML(rTxt)}</span>`;
+                  }
+                } else {
+                  linePlain = Array.from(pNode.getElementsByTagName('a:t')).map((t) => t.textContent || '').join('');
+                  if (linePlain) {
+                    lineRich = `<span style="color:${isTitle ? '#9E4C33' : '#1E293B'};font-weight:${isTitle ? '700' : '400'};">${escapeHTML(linePlain)}</span>`;
+                  }
+                }
+                if (linePlain.trim()) {
+                  plainTexts.push(linePlain.trim());
+                  paraLines.push(
+                    `<div style="white-space:pre-wrap;line-height:1.3;font-size:${isTitle ? '18px' : '12.5px'};margin-bottom:3px;" dir="auto">${lineRich}</div>`
+                  );
+                }
+              }
+
+              if (paraLines.length > 0 || bgColor !== 'transparent') {
+                const fTop = rawBox ? top : isTitle ? 6 : 22 + layers.length * 14;
+                layers.push(
+                  `<div style="position:absolute;left:${left.toFixed(2)}%;top:${fTop.toFixed(2)}%;width:${width.toFixed(2)}%;min-height:${height.toFixed(2)}%;background:${bgColor};padding:3px 6px;box-sizing:border-box;">
+                    ${paraLines.join('')}
+                  </div>`
+                );
+              }
+            }
+          }
+        };
+
+        if (spTree) {
+          walkTree(spTree);
+        }
+
+        if (plainTexts.length === 0) {
+          plainTexts.push(
+            ...Array.from(doc.getElementsByTagName('a:t'))
+              .map((n) => (n.textContent || '').trim())
+              .filter(Boolean)
+          );
+        }
+
+        const visualHtml =
+          layers.join('') ||
+          `<div class="p-8 space-y-3"><h3 class="text-xl font-bold text-[#9E4C33]">${escapeHTML(
+            plainTexts[0] || `Slide ${slideNum}`
+          )}</h3><ul class="list-disc pl-5 space-y-1.5 text-sm text-slate-800">${plainTexts
+            .slice(1)
+            .map((t) => `<li>${escapeHTML(t)}</li>`)
+            .join('')}</ul></div>`;
+
+        slides.push({
+          slideNum,
+          aspectRatio,
+          title: plainTexts[0] || `Slide ${slideNum}`,
+          body: plainTexts.slice(1),
+          images: slideImages,
+          tables: slideTables,
+          visualHtml
+        });
+      }
+
+      return slides;
+    }
+
+    async function buildPdfBlobFromPptxBlob(pptxBlob, originalFileName) {
+      const slides = await parsePptxToVisualSlides(pptxBlob);
+      const { jsPDF } = window.jspdf;
+      const aspectRatio = slides[0]?.aspectRatio || 16 / 9;
+      const pdfW = 960;
+      const pdfH = Math.round(pdfW / aspectRatio);
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'px', format: [pdfW, pdfH] });
+
+      // Off-screen high-resolution slide stage so html2canvas captures exact visual layout, images & tables
+      const host = document.createElement('div');
+      host.style.cssText = `position:fixed;left:-10000px;top:0;width:${pdfW}px;height:${pdfH}px;background:#ffffff;color:#0f172a;overflow:hidden;z-index:-1;`;
+      document.body.appendChild(host);
+
+      try {
+        for (let index = 0; index < slides.length; index++) {
+          const s = slides[index];
+          if (index > 0) pdf.addPage([pdfW, pdfH], 'landscape');
+
+          host.innerHTML = `<div style="position:relative;width:${pdfW}px;height:${pdfH}px;background:#ffffff;color:#0f172a;overflow:hidden;">${s.visualHtml}</div>`;
+
+          // Wait for any embedded base64 images to finish decoding
+          const imgs = Array.from(host.querySelectorAll('img'));
+          await Promise.all(
+            imgs.map((img) =>
+              img.complete
+                ? Promise.resolve()
+                : new Promise((res) => {
+                    img.onload = res;
+                    img.onerror = res;
+                  })
+            )
+          );
+
+          if (typeof html2canvas !== 'undefined') {
+            const canvas = await html2canvas(host.firstElementChild, {
+              scale: 1.5,
+              useCORS: true,
+              backgroundColor: '#ffffff',
+              logging: false
+            });
+            const imgData = canvas.toDataURL('image/jpeg', 0.92);
+            pdf.addImage(imgData, 'JPEG', 0, 0, pdfW, pdfH, undefined, 'FAST');
+          } else {
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(18);
+            pdf.text(s.title || `Slide ${s.slideNum}`, 40, 50);
+          }
+        }
+      } finally {
+        host.remove();
+      }
+
+      return pdf.output('blob');
+    }
+
+    async function convertPptxFileToPdfFile(pptxFile) {
+      const pdfBlob = await buildPdfBlobFromPptxBlob(pptxFile, pptxFile.name);
+      const pdfName = pptxFile.name.replace(/\.pptx$/i, '.pdf');
+      return new File([pdfBlob], pdfName, { type: 'application/pdf' });
+    }
+
+    async function exportActivePptxToPdf() {
+      const activeTab = splitState.openTabs.find((t) => t.itemId === splitState.activeTabItemId);
+      if (!activeTab) return;
+      const blob = await getFileBlobFromDB(activeTab.fileId);
+      if (!blob || typeof window.jspdf === 'undefined') {
+        showToast('PDF generator not ready yet.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('export-pptx-pdf-btn');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>Exporting...</span>';
+      }
+
+      try {
+        const pdfBlob = await buildPdfBlobFromPptxBlob(blob, activeTab.fileName);
+        const pdfName = activeTab.fileName.replace(/\.pptx$/i, '.pdf');
+        const dlUrl = URL.createObjectURL(pdfBlob);
+        const a = document.createElement('a');
+        a.href = dlUrl;
+        a.download = pdfName;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+        showToast(`Converted and downloaded "${pdfName}"!`, 'success', 'PDF Ready');
+      } catch (err) {
+        showToast(`PDF export failed: ${err.message}`, 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="file-down" class="w-3 h-3"></i><span>Save PDF</span>';
+          lucide.createIcons({ nodes: [btn] });
+        }
+      }
+    }
+
+    // =========================================================================
+    // 7. MARGIN NOTES
+    // =========================================================================
     function toggleNotesDrawer() {
       document.getElementById('notes-drawer-body')?.classList.toggle('hidden');
     }
@@ -2178,7 +2927,7 @@
     function saveCurrentSlideNote() {
       const activeTab = splitState.openTabs.find((t) => t.itemId === splitState.activeTabItemId);
       if (!activeTab) {
-        showToast('Open a lecture file first to jot down Margin Notes.', 'error', 'No File Open');
+        showToast('Open a lecture file first to save margin notes.', 'error', 'No Active File');
         return;
       }
       const textInput = document.getElementById('slide-note-text-input');
@@ -2189,15 +2938,16 @@
       if (!slideNotesMap[activeTab.fileId]) slideNotesMap[activeTab.fileId] = [];
       slideNotesMap[activeTab.fileId].push({ id: 'note-' + Date.now(), pageNum, text });
       textInput.value = '';
-      persistCoursesAndScheduleCloudSync();
       renderCurrentSlideNotes();
+      persistCoursesAndScheduleCloudSync();
+      showToast(`Margin note saved on Slide/Page #${pageNum}.`, 'success');
     }
 
     function deleteSlideNote(fileId, noteId) {
       if (!slideNotesMap[fileId]) return;
       slideNotesMap[fileId] = slideNotesMap[fileId].filter((n) => n.id !== noteId);
-      persistCoursesAndScheduleCloudSync();
       renderCurrentSlideNotes();
+      persistCoursesAndScheduleCloudSync();
     }
 
     function renderCurrentSlideNotes() {
@@ -2216,7 +2966,7 @@
           (n) => `
           <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border text-xs">
             <div class="min-w-0 flex-1">
-              <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-cozy-ochre/20 text-cozy-ochre mr-1.5">S.${n.pageNum}</span>
+              <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-cozy-ochre/15 text-cozy-ochre mr-1.5">S.${n.pageNum}</span>
               <span>${escapeHTML(n.text)}</span>
             </div>
             <button type="button" onclick="deleteSlideNote('${escapeHTML(activeTab.fileId)}', '${escapeHTML(n.id)}')" class="text-parchment-muted hover:text-red-500">
@@ -2230,10 +2980,18 @@
     }
 
     // =========================================================================
-    // 7. GEMINI 3 FLASH STUDY COMPANION (SUPABASE EDGE FUNCTION)
+    // 8. GEMINI 3 FLASH STUDY COMPANION (SERVER-SIDE EDGE FUNCTION PROXY)
     // =========================================================================
     function toggleAiDrawer() {
-      document.getElementById('ai-companion-drawer')?.classList.toggle('hidden');
+      const drawer = document.getElementById('ai-companion-drawer');
+      if (!drawer) return;
+      if (window.innerWidth < 1024) {
+        const isCurrentlyVisible = drawer.classList.contains('flex') && !drawer.classList.contains('hidden');
+        setMobileStudyTab(isCurrentlyVisible ? 'viewer' : 'ai');
+        return;
+      }
+      drawer.classList.toggle('lg:flex');
+      drawer.classList.toggle('hidden');
     }
 
     function renderAiMessages() {
@@ -2244,7 +3002,7 @@
           const isUser = m.role === 'user';
           return `
             <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
-              <div class="max-w-[90%] px-3.5 py-2 rounded-2xl leading-relaxed whitespace-pre-wrap ${
+              <div class="max-w-[90%] px-3.5 py-2.5 rounded-2xl leading-relaxed whitespace-pre-wrap ${
                 isUser
                   ? 'bg-cozy-terracotta text-white font-medium'
                   : 'bg-parchment-surface dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border'
@@ -2276,29 +3034,34 @@
       const course = getActiveCourse();
       const activeTab = splitState.openTabs.find((t) => t.itemId === splitState.activeTabItemId);
       const docContext = activeTab ? (splitState.extractedDocTexts.get(activeTab.fileId) || '') : '';
-      const systemContext = `You are a warm, helpful university Study Companion. Notebook: "${course?.title || ''}". Active file: "${activeTab?.fileName || 'None'}".\n\nExtracted Lecture Context:\n${docContext.slice(0, 14000)}`;
+      const systemContext = `You are a warm, knowledgeable university Study Companion. Notebook: "${course?.title || ''}". Active lecture file: "${activeTab?.fileName || 'None'}".\n\nExtracted Lecture Context:\n${docContext.slice(0, 14000)}`;
 
       try {
-        if (supabaseClient && supabaseUser) {
-          const { data: sessionData } = await supabaseClient.auth.getSession();
-          const accessToken = sessionData?.session?.access_token;
-          if (!accessToken) throw new Error('Session expired. Please sign in again.');
-
-          const res = await fetch(`${DEFAULT_SUPABASE_URL}/functions/v1/study-chat`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${accessToken}`,
-              'apikey': DEFAULT_SUPABASE_ANON_KEY
-            },
-            body: JSON.stringify({ prompt, systemContext })
-          });
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error || `Edge Function HTTP ${res.status}`);
-          aiChatState.messages[aiChatState.messages.length - 1].text = data.reply || 'No response returned.';
-        } else {
-          throw new Error('Sign in to your Study Desk account to chat with the AI Study Companion.');
+        if (!supabaseClient) {
+          throw new Error('Cloud connection is unavailable. Refresh the page and sign in to use Study Companion.');
         }
+
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        const accessToken = sessionData?.session?.access_token;
+        if (!accessToken) {
+          throw new Error('Please sign in to your Study Desk account to chat with the Study Companion.');
+        }
+
+        const fnRes = await fetch(`${DEFAULT_SUPABASE_URL}/functions/v1/study-chat`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${accessToken}`,
+            'apikey': DEFAULT_SUPABASE_ANON_KEY
+          },
+          body: JSON.stringify({ prompt, systemContext })
+        });
+        const fnData = await fnRes.json();
+        if (!fnRes.ok) {
+          throw new Error(fnData?.error || `Study Companion server error (${fnRes.status})`);
+        }
+        aiChatState.messages[aiChatState.messages.length - 1].text =
+          fnData?.text || 'No response returned.';
       } catch (err) {
         aiChatState.messages[aiChatState.messages.length - 1].text = `Error: ${err.message}`;
       } finally {
@@ -2308,16 +3071,15 @@
     }
 
     // =========================================================================
-    // 8. CLOSABLE STUDY TOOLS MODAL (CALCULATOR + BASE + UNITS)
+    // 8B. CLOSABLE STUDY TOOLS MODAL (CALCULATOR, BASE & UNIT CONVERTERS)
     // =========================================================================
-    let calcExpr = '';
+    let calcExpression = '';
 
     function toggleStudyToolsModal() {
       const modal = document.getElementById('study-tools-modal');
       if (!modal) return;
       modal.classList.toggle('hidden');
       if (!modal.classList.contains('hidden')) {
-        populateUnitOptions();
         lucide.createIcons({ nodes: [modal] });
       }
     }
@@ -2340,42 +3102,41 @@
       }
     }
 
-    function updateCalcScreen(displayVal, historyVal = null) {
-      const disp = document.getElementById('calc-display');
-      const hist = document.getElementById('calc-history');
-      if (disp) disp.value = displayVal;
-      if (hist && historyVal !== null) hist.textContent = historyVal;
-    }
-
     function calcInput(token) {
-      if (calcExpr === 'Error') calcExpr = '';
-      calcExpr += token;
-      updateCalcScreen(calcExpr);
+      if (calcExpression === 'Error') calcExpression = '';
+      calcExpression += token;
+      const disp = document.getElementById('calc-display');
+      if (disp) disp.value = calcExpression || '0';
     }
 
     function calcAction(action) {
+      const disp = document.getElementById('calc-display');
+      const hist = document.getElementById('calc-history');
       if (action === 'clear') {
-        calcExpr = '';
-        updateCalcScreen('0', '0');
+        calcExpression = '';
+        if (disp) disp.value = '0';
+        if (hist) hist.textContent = '0';
         return;
       }
       if (action === 'back') {
-        calcExpr = calcExpr.slice(0, -1);
-        updateCalcScreen(calcExpr || '0');
+        calcExpression = calcExpression.slice(0, -1);
+        if (disp) disp.value = calcExpression || '0';
         return;
       }
       if (action === 'equals') {
-        if (!calcExpr) return;
+        if (!calcExpression) return;
         try {
-          if (!/^[0-9+\-*/.%()\s]+$/.test(calcExpr)) throw new Error('Invalid expression');
-          const result = Function(`"use strict"; return (${calcExpr});`)();
-          if (typeof result !== 'number' || !Number.isFinite(result)) throw new Error('Math error');
+          if (!/^[0-9+\-*/%.()\s]+$/.test(calcExpression)) throw new Error('Invalid');
+          const result = Function(`"use strict"; return (${calcExpression});`)();
+          if (!Number.isFinite(result)) throw new Error('Math Error');
           const rounded = Number(result.toFixed(10)).toString();
-          updateCalcScreen(rounded, `${calcExpr} =`);
-          calcExpr = rounded;
+          if (hist) hist.textContent = `${calcExpression} =`;
+          calcExpression = rounded;
+          if (disp) disp.value = rounded;
         } catch (e) {
-          updateCalcScreen('Error', calcExpr);
-          calcExpr = 'Error';
+          if (hist) hist.textContent = calcExpression;
+          calcExpression = 'Error';
+          if (disp) disp.value = 'Error';
         }
       }
     }
@@ -2458,6 +3219,207 @@
     // =========================================================================
     // 9. THEME, DRAG/DROP & INITIALIZATION
     // =========================================================================
+    const focusTimerState = {
+      mode: 'study', // 'study' | 'short' | 'long'
+      durations: { study: 25 * 60, short: 5 * 60, long: 15 * 60 },
+      totalSeconds: 25 * 60,
+      remainingSeconds: 25 * 60,
+      isRunning: false,
+      intervalId: null,
+      completedSessions: parseInt(localStorage.getItem('cozy_shelf_pomodoros') || '0', 10) || 0,
+      soundEnabled: true
+    };
+
+    function formatTimerMMSS(sec) {
+      const safe = Math.max(0, Math.floor(sec));
+      const m = String(Math.floor(safe / 60)).padStart(2, '0');
+      const s = String(safe % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function playGentleDeskChime() {
+      if (!focusTimerState.soundEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const notes = [523.25, 659.25, 783.99]; // Warm C5 -> E5 -> G5 chord arpeggio
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.18);
+          gain.gain.setValueAtTime(0.0001, ctx.currentTime + idx * 0.18);
+          gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + idx * 0.18 + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.18 + 0.95);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.18);
+          osc.stop(ctx.currentTime + idx * 0.18 + 1.0);
+        });
+      } catch (e) {}
+    }
+
+    function updateFocusTimerUI() {
+      const formatted = formatTimerMMSS(focusTimerState.remainingSeconds);
+      const headerLabel = document.getElementById('header-timer-label');
+      const headerDot = document.getElementById('header-timer-dot');
+      const bigDisplay = document.getElementById('timer-big-display');
+      const ring = document.getElementById('timer-progress-ring');
+      const startBtn = document.getElementById('timer-start-pause-btn');
+      const completedEl = document.getElementById('timer-completed-count');
+
+      if (headerLabel) headerLabel.textContent = formatted;
+      if (bigDisplay) bigDisplay.textContent = formatted;
+      if (completedEl) completedEl.textContent = String(focusTimerState.completedSessions);
+
+      const isBreak = focusTimerState.mode !== 'study';
+      const activeColor = isBreak ? '#57826B' : '#C4684B';
+
+      if (headerDot) {
+        headerDot.className = focusTimerState.isRunning
+          ? `w-2 h-2 rounded-full animate-pulse shrink-0 ${isBreak ? 'bg-cozy-sage' : 'bg-cozy-terracotta'}`
+          : 'w-2 h-2 rounded-full bg-parchment-muted/40 shrink-0';
+      }
+
+      if (ring) {
+        const circumference = 326.73;
+        const ratio = focusTimerState.totalSeconds > 0
+          ? focusTimerState.remainingSeconds / focusTimerState.totalSeconds
+          : 0;
+        ring.style.strokeDashoffset = String(circumference * (1 - ratio));
+        ring.setAttribute('stroke', activeColor);
+      }
+
+      if (startBtn) {
+        startBtn.className = `flex-1 py-2.5 rounded-xl text-white text-xs font-semibold hover:opacity-95 transition flex items-center justify-center gap-1.5 shadow-xs ${
+          isBreak ? 'bg-cozy-sage' : 'bg-cozy-terracotta'
+        }`;
+        const labelText = focusTimerState.isRunning
+          ? 'Pause'
+          : isBreak
+          ? 'Start Break'
+          : 'Start Focus';
+        const iconName = focusTimerState.isRunning ? 'pause' : 'play';
+        startBtn.innerHTML = `<i data-lucide="${iconName}" class="w-3.5 h-3.5"></i><span>${labelText}</span>`;
+        lucide.createIcons({ nodes: [startBtn] });
+      }
+    }
+
+    function setFocusTimerMode(mode) {
+      pauseFocusTimer();
+      focusTimerState.mode = mode;
+      focusTimerState.totalSeconds = focusTimerState.durations[mode] || 25 * 60;
+      focusTimerState.remainingSeconds = focusTimerState.totalSeconds;
+
+      const subtitles = {
+        study: 'Deep Study Session',
+        short: 'Short Rest & Stretch Break',
+        long: 'Long Recharge Break'
+      };
+      const subEl = document.getElementById('timer-mode-subtitle');
+      if (subEl) subEl.textContent = subtitles[mode] || 'Study Session';
+
+      ['study', 'short', 'long'].forEach((m) => {
+        const btn = document.getElementById(`timer-mode-${m}`);
+        if (!btn) return;
+        const activeBg = m === 'study' ? 'bg-cozy-terracotta' : 'bg-cozy-sage';
+        btn.className =
+          m === mode
+            ? `py-1.5 rounded-xl ${activeBg} text-white transition`
+            : 'py-1.5 rounded-xl text-parchment-muted dark:text-cocoa-muted transition';
+      });
+
+      updateFocusTimerUI();
+    }
+
+    function adjustTimerMinutes(deltaMins) {
+      if (focusTimerState.isRunning) return;
+      const nextSecs = Math.max(60, Math.min(120 * 60, focusTimerState.remainingSeconds + deltaMins * 60));
+      focusTimerState.totalSeconds = nextSecs;
+      focusTimerState.remainingSeconds = nextSecs;
+      updateFocusTimerUI();
+    }
+
+    function pauseFocusTimer() {
+      focusTimerState.isRunning = false;
+      if (focusTimerState.intervalId) {
+        clearInterval(focusTimerState.intervalId);
+        focusTimerState.intervalId = null;
+      }
+      updateFocusTimerUI();
+    }
+
+    function toggleFocusTimerRun() {
+      if (focusTimerState.isRunning) {
+        pauseFocusTimer();
+        return;
+      }
+      focusTimerState.isRunning = true;
+      updateFocusTimerUI();
+      focusTimerState.intervalId = setInterval(() => {
+        if (focusTimerState.remainingSeconds > 1) {
+          focusTimerState.remainingSeconds -= 1;
+          updateFocusTimerUI();
+        } else {
+          focusTimerState.remainingSeconds = 0;
+          pauseFocusTimer();
+          playGentleDeskChime();
+
+          if (focusTimerState.mode === 'study') {
+            focusTimerState.completedSessions += 1;
+            localStorage.setItem('cozy_shelf_pomodoros', String(focusTimerState.completedSessions));
+            const task = (document.getElementById('timer-task-input')?.value || '').trim();
+            showToast(
+              task
+                ? `Great job completing "${task}"! Take a 5-minute break.`
+                : 'Study block complete! Time for a cozy 5-minute break.',
+              'success',
+              'Focus Session Complete'
+            );
+            setFocusTimerMode('short');
+          } else {
+            showToast('Break finished! Ready for your next study block?', 'info', 'Break Over');
+            setFocusTimerMode('study');
+          }
+        }
+      }, 1000);
+    }
+
+    function resetFocusTimer() {
+      pauseFocusTimer();
+      focusTimerState.remainingSeconds = focusTimerState.totalSeconds;
+      updateFocusTimerUI();
+    }
+
+    function toggleTimerSound() {
+      focusTimerState.soundEnabled = !focusTimerState.soundEnabled;
+      const btn = document.getElementById('timer-sound-toggle');
+      if (btn) {
+        btn.className = `inline-flex items-center gap-1 font-semibold hover:underline ${
+          focusTimerState.soundEnabled ? 'text-cozy-sage' : 'text-parchment-muted dark:text-cocoa-muted'
+        }`;
+        btn.innerHTML = `<i data-lucide="${focusTimerState.soundEnabled ? 'volume-2' : 'volume-x'}" class="w-3.5 h-3.5"></i><span>${
+          focusTimerState.soundEnabled ? 'Chime On' : 'Muted'
+        }</span>`;
+        lucide.createIcons({ nodes: [btn] });
+      }
+    }
+
+    function toggleFocusTimerModal() {
+      const modal = document.getElementById('focus-timer-modal');
+      if (!modal) return;
+      modal.classList.toggle('hidden');
+      if (!modal.classList.contains('hidden')) {
+        updateFocusTimerUI();
+        lucide.createIcons({ nodes: [modal] });
+      }
+    }
+
+    function closeFocusTimerModal() {
+      document.getElementById('focus-timer-modal')?.classList.add('hidden');
+    }
+
     function toggleTheme() {
       document.documentElement.classList.toggle('dark');
       const isDark = document.documentElement.classList.contains('dark');
@@ -2480,7 +3442,20 @@
       e.preventDefault();
       document.getElementById('stage-drop-overlay')?.classList.add('hidden');
       if (e.dataTransfer?.files?.length) {
-        await handleFileUpload(e.dataTransfer.files);
+        const dropped = Array.from(e.dataTransfer.files);
+        const dismissed = localStorage.getItem(PDF_UPLOAD_WARNING_DISMISSED_KEY) === 'true';
+        if (dismissed) {
+          await handleFileUpload(dropped);
+        } else {
+          pendingDroppedFiles = dropped;
+          const modal = document.getElementById('pdf-upload-warning-modal');
+          const cb = document.getElementById('pdf-warning-dont-show-checkbox');
+          if (cb) cb.checked = false;
+          if (modal) {
+            modal.classList.remove('hidden');
+            lucide.createIcons({ nodes: [modal] });
+          }
+        }
       }
     }
 
@@ -2494,6 +3469,8 @@
       document.addEventListener('click', () => {
         document.querySelectorAll('.course-action-menu').forEach((m) => m.classList.add('hidden'));
       });
+
+      document.addEventListener('keydown', handleGlobalStudyKeydown);
 
       document.getElementById('file-upload-input')?.addEventListener('change', (e) => {
         handleFileUpload(e.target.files);
@@ -2524,6 +3501,7 @@
 
       renderAiMessages();
       populateUnitOptions();
+      updateFocusTimerUI();
 
       const hasSupabase = initSupabaseClient();
       if (hasSupabase && supabaseClient) {
