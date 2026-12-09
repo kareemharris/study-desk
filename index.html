@@ -440,12 +440,23 @@
           </div>
         </div>
 
+        <!-- Study Mode Switcher (Explain / Socratic / Quiz / ELI5) -->
+        <div id="ai-study-mode-bar" class="px-3.5 py-2 border-b border-parchment-border dark:border-cocoa-border bg-parchment-surface/50 dark:bg-cocoa-surface/50 flex items-center justify-between gap-2 shrink-0">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-parchment-muted dark:text-cocoa-muted shrink-0">Mode</span>
+          <div class="flex items-center gap-1 overflow-x-auto">
+            <button type="button" data-study-mode="explain" onclick="setAiStudyMode('explain')" class="px-2 py-0.5 rounded-full text-[10px] font-semibold transition bg-cozy-terracotta text-white">Explain</button>
+            <button type="button" data-study-mode="socratic" onclick="setAiStudyMode('socratic')" class="px-2 py-0.5 rounded-full text-[10px] font-semibold transition bg-parchment-card dark:bg-cocoa-card text-parchment-muted dark:text-cocoa-muted hover:text-parchment-text">Socratic</button>
+            <button type="button" data-study-mode="quiz" onclick="setAiStudyMode('quiz')" class="px-2 py-0.5 rounded-full text-[10px] font-semibold transition bg-parchment-card dark:bg-cocoa-card text-parchment-muted dark:text-cocoa-muted hover:text-parchment-text">Quiz</button>
+            <button type="button" data-study-mode="eli5" onclick="setAiStudyMode('eli5')" class="px-2 py-0.5 rounded-full text-[10px] font-semibold transition bg-parchment-card dark:bg-cocoa-card text-parchment-muted dark:text-cocoa-muted hover:text-parchment-text">ELI5</button>
+          </div>
+        </div>
+
         <div id="ai-chat-messages" class="flex-1 overflow-y-auto p-3.5 space-y-2.5 text-xs"></div>
 
         <div class="p-3 border-t border-parchment-border dark:border-cocoa-border space-y-2 shrink-0">
           <div class="flex gap-1.5 overflow-x-auto pb-0.5">
-            <button type="button" onclick="quickAiPrompt('Summarize the key concepts from my open lecture file.')" class="shrink-0 px-2.5 py-1 rounded-full bg-parchment-surface dark:bg-cocoa-surface text-[10px] font-medium hover:border-cozy-terracotta border border-transparent transition">Summarize file</button>
-            <button type="button" onclick="quickAiPrompt('Quiz me with 3 exam-style questions based on this course.')" class="shrink-0 px-2.5 py-1 rounded-full bg-parchment-surface dark:bg-cocoa-surface text-[10px] font-medium hover:border-cozy-terracotta border border-transparent transition">Quiz me</button>
+            <button type="button" onclick="quickAiPrompt('Summarize the key concepts from the current slide or page.')" class="shrink-0 px-2.5 py-1 rounded-full bg-parchment-surface dark:bg-cocoa-surface text-[10px] font-medium hover:border-cozy-terracotta border border-transparent transition">Summarize slide</button>
+            <button type="button" onclick="quickAiPrompt('Quiz me with 3 exam-style questions based on this lecture.')" class="shrink-0 px-2.5 py-1 rounded-full bg-parchment-surface dark:bg-cocoa-surface text-[10px] font-medium hover:border-cozy-terracotta border border-transparent transition">Quiz me</button>
           </div>
           <div class="flex items-center gap-1.5">
             <input id="ai-user-input" name="study_companion_prompt" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" onkeydown="if(event.key==='Enter') sendAiMessage()" placeholder="Ask about your slides..." class="flex-1 min-w-0 px-3 py-1.5 rounded-xl text-xs bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
@@ -890,10 +901,11 @@
     };
 
     const aiChatState = {
+      studyMode: 'explain',
       messages: [
         {
           role: 'assistant',
-          text: 'Welcome to your Study Companion! Open any lecture file (PDF, PPTX, DOCX, or TXT) and ask me to summarize slides, explain formulas, or quiz you.'
+          text: 'Welcome to your Study Companion! Open any lecture file (PDF, PPTX, DOCX, or TXT), pick a study mode above, and ask me to explain slides, quiz you, or save takeaways straight to your Margin Notes.'
         }
       ],
       isLoading: false
@@ -2982,6 +2994,116 @@
     // =========================================================================
     // 8. GEMINI 3 FLASH STUDY COMPANION (SERVER-SIDE EDGE FUNCTION PROXY)
     // =========================================================================
+    function setAiStudyMode(mode) {
+      const valid = ['explain', 'socratic', 'quiz', 'eli5'];
+      if (!valid.includes(mode)) return;
+      aiChatState.studyMode = mode;
+      document.querySelectorAll('[data-study-mode]').forEach((btn) => {
+        const active = btn.getAttribute('data-study-mode') === mode;
+        btn.className = active
+          ? 'px-2 py-0.5 rounded-full text-[10px] font-semibold transition bg-cozy-terracotta text-white'
+          : 'px-2 py-0.5 rounded-full text-[10px] font-semibold transition bg-parchment-card dark:bg-cocoa-card text-parchment-muted dark:text-cocoa-muted hover:text-parchment-text';
+      });
+    }
+
+    function formatRichStudyText(raw) {
+      const text = String(raw ?? '');
+      const codeBlocks = [];
+      const withPlaceholders = text.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_match, lang, code) => {
+        const idx = codeBlocks.length;
+        const safeLang = lang
+          ? `<div class="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider bg-black/25 text-cozy-ochre border-b border-white/10">${escapeHTML(lang)}</div>`
+          : '';
+        codeBlocks.push(
+          `<div class="my-2 rounded-xl overflow-hidden bg-black/80 text-amber-50 font-mono text-[11px] border border-white/10">${safeLang}<pre class="p-2.5 overflow-x-auto leading-relaxed whitespace-pre"><code>${escapeHTML(code.replace(/\n$/, ''))}</code></pre></div>`
+        );
+        return `@@CODEBLOCK_${idx}@@`;
+      });
+
+      let html = escapeHTML(withPlaceholders);
+      html = html.replace(/`([^`\n]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/10 font-mono text-[11px]">$1</code>');
+      html = html.replace(/^###\s+(.+)$/gm, '<h4 class="font-serif text-sm font-bold mt-2 mb-1 text-cozy-terracotta">$1</h4>');
+      html = html.replace(/^##\s+(.+)$/gm, '<h3 class="font-serif text-base font-bold mt-2.5 mb-1">$1</h3>');
+      html = html.replace(/^#\s+(.+)$/gm, '<h3 class="font-serif text-base font-bold mt-2.5 mb-1">$1</h3>');
+      html = html.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+      html = html.replace(/^(?:[-*])\s+(.+)$/gm, '<li class="ml-4 list-disc">$1</li>');
+      html = html.replace(/(<li class="ml-4 list-disc">[\s\S]*?<\/li>(?:\n<li class="ml-4 list-disc">[\s\S]*?<\/li>)*)/g, '<ul class="my-1.5 space-y-1">$1</ul>');
+      html = html.replace(/(<\/h[34]>|<\/ul>)\n+/g, '$1');
+      html = html.replace(/\n{2,}/g, '<br><br>').replace(/\n/g, '<br>');
+
+      return html.replace(/@@CODEBLOCK_(\d+)@@/g, (_m, i) => codeBlocks[Number(i)] || '');
+    }
+
+    function saveAiReplyToMarginNotes(msgIndex) {
+      const m = aiChatState.messages[msgIndex];
+      if (!m || m.role !== 'assistant' || !m.text) return;
+      const activeTab = splitState.openTabs.find((t) => t.itemId === splitState.activeTabItemId);
+      if (!activeTab) {
+        showToast('Open a lecture file first to save margin notes.', 'error', 'No Active File');
+        return;
+      }
+      const pageNum = splitState.pdfDocCache?.has(activeTab.fileId)
+        ? splitState.activePdfPageNum
+        : splitState.pptxSlidesCache?.has(activeTab.fileId)
+        ? splitState.activePptxSlideIndex + 1
+        : Math.max(1, parseInt(document.getElementById('slide-note-page-input')?.value || '1', 10) || 1);
+
+      const compact = m.text.replace(/\s+/g, ' ').trim().slice(0, 260);
+      if (!slideNotesMap[activeTab.fileId]) slideNotesMap[activeTab.fileId] = [];
+      slideNotesMap[activeTab.fileId].push({
+        id: 'ai-note-' + Date.now(),
+        pageNum,
+        text: `AI: ${compact}`
+      });
+
+      renderCurrentSlideNotes();
+      persistCoursesAndScheduleCloudSync();
+      showToast(`Saved AI summary to Slide/Page #${pageNum} notes.`, 'success');
+    }
+
+    function buildRichSlideAndNotesContext() {
+      const course = getActiveCourse();
+      const activeTab = splitState.openTabs.find((t) => t.itemId === splitState.activeTabItemId);
+      const lines = [
+        `Notebook: "${course?.title || 'None'}"`,
+        `Active File: "${activeTab?.fileName || 'None'}"`
+      ];
+
+      if (activeTab) {
+        const pptxSlides = splitState.pptxSlidesCache?.get(activeTab.fileId);
+        if (Array.isArray(pptxSlides) && pptxSlides.length > 0) {
+          const curIdx = Math.max(0, Math.min(splitState.activePptxSlideIndex, pptxSlides.length - 1));
+          lines.push(`Active Slide: ${curIdx + 1} of ${pptxSlides.length}`);
+          const windowSlides = pptxSlides.slice(Math.max(0, curIdx - 1), Math.min(pptxSlides.length, curIdx + 2));
+          for (const s of windowSlides) {
+            lines.push(`[Slide ${s.slideNum}] ${s.title}\n${(s.body || []).join('\n')}`);
+          }
+        } else {
+          const pdfDoc = splitState.pdfDocCache?.get(activeTab.fileId);
+          if (pdfDoc) {
+            lines.push(`Active PDF Page: ${splitState.activePdfPageNum} of ${pdfDoc.numPages}`);
+          }
+          const docText = (splitState.extractedDocTexts?.get(activeTab.fileId) || '').slice(0, 12000);
+          if (docText) {
+            lines.push(`Extracted Document Text:\n${docText}`);
+          }
+        }
+
+        const notes = slideNotesMap?.[activeTab.fileId] || [];
+        if (notes.length > 0) {
+          lines.push(
+            'Student Margin Notes on this file:\n' +
+              notes
+                .slice(-12)
+                .map((n) => `- [Slide/Page ${n.pageNum}] ${n.text}`)
+                .join('\n')
+          );
+        }
+      }
+
+      return lines.join('\n\n');
+    }
+
     function toggleAiDrawer() {
       const drawer = document.getElementById('ai-companion-drawer');
       if (!drawer) return;
@@ -2998,15 +3120,24 @@
       const box = document.getElementById('ai-chat-messages');
       if (!box) return;
       box.innerHTML = aiChatState.messages
-        .map((m) => {
+        .map((m, idx) => {
           const isUser = m.role === 'user';
+          const canSave = !isUser && m.text && m.text !== 'Thinking...' && !m.text.startsWith('Error:');
+          const saveBtn = canSave
+            ? `<div class="mt-1.5 flex justify-end">
+                 <button type="button" onclick="saveAiReplyToMarginNotes(${idx})" class="text-[10px] font-semibold text-cozy-sage hover:underline">
+                   + Save to Margin Notes
+                 </button>
+               </div>`
+            : '';
+
           return `
             <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
-              <div class="max-w-[90%] px-3.5 py-2.5 rounded-2xl leading-relaxed whitespace-pre-wrap ${
+              <div class="max-w-[92%] px-3.5 py-2.5 rounded-2xl leading-relaxed ${
                 isUser
-                  ? 'bg-cozy-terracotta text-white font-medium'
+                  ? 'bg-cozy-terracotta text-white font-medium whitespace-pre-wrap break-words'
                   : 'bg-parchment-surface dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border'
-              }">${escapeHTML(m.text)}</div>
+              }">${isUser ? escapeHTML(m.text.trim()) : `<div>${formatRichStudyText(m.text)}</div>${saveBtn}`}</div>
             </div>
           `;
         })
@@ -3026,15 +3157,17 @@
       if (!prompt || aiChatState.isLoading) return;
 
       input.value = '';
+      const historyBeforeSend = aiChatState.messages.slice(-8).map((m) => ({
+        role: m.role,
+        text: m.text
+      }));
+
       aiChatState.messages.push({ role: 'user', text: prompt });
       aiChatState.isLoading = true;
-      aiChatState.messages.push({ role: 'assistant', text: 'Thinking...' });
+      const replyIndex = aiChatState.messages.push({ role: 'assistant', text: 'Thinking...' }) - 1;
       renderAiMessages();
 
-      const course = getActiveCourse();
-      const activeTab = splitState.openTabs.find((t) => t.itemId === splitState.activeTabItemId);
-      const docContext = activeTab ? (splitState.extractedDocTexts.get(activeTab.fileId) || '') : '';
-      const systemContext = `You are a warm, knowledgeable university Study Companion. Notebook: "${course?.title || ''}". Active lecture file: "${activeTab?.fileName || 'None'}".\n\nExtracted Lecture Context:\n${docContext.slice(0, 14000)}`;
+      const systemContext = buildRichSlideAndNotesContext();
 
       try {
         if (!supabaseClient) {
@@ -3054,16 +3187,62 @@
             'Authorization': `Bearer ${accessToken}`,
             'apikey': DEFAULT_SUPABASE_ANON_KEY
           },
-          body: JSON.stringify({ prompt, systemContext })
+          body: JSON.stringify({
+            prompt,
+            systemContext,
+            history: historyBeforeSend,
+            studyMode: aiChatState.studyMode || 'explain',
+            stream: true
+          })
         });
-        const fnData = await fnRes.json();
+
+        const contentType = fnRes.headers.get('content-type') || '';
         if (!fnRes.ok) {
-          throw new Error(fnData?.error || `Study Companion server error (${fnRes.status})`);
+          const errJson = await fnRes.json().catch(() => ({}));
+          throw new Error(errJson?.error || `Study Companion server error (${fnRes.status})`);
         }
-        aiChatState.messages[aiChatState.messages.length - 1].text =
-          fnData?.text || 'No response returned.';
+
+        if (contentType.includes('text/event-stream') && fnRes.body) {
+          aiChatState.messages[replyIndex].text = '';
+          const reader = fnRes.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = '';
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split('\n');
+            buffer = lines.pop() || '';
+
+            for (const rawLine of lines) {
+              const line = rawLine.trim();
+              if (!line.startsWith('data:')) continue;
+              const payload = line.slice(5).trim();
+              if (!payload || payload === '[DONE]') continue;
+              try {
+                const evt = JSON.parse(payload);
+                if (evt.error) throw new Error(evt.error);
+                if (evt.delta) {
+                  aiChatState.messages[replyIndex].text += evt.delta;
+                  renderAiMessages();
+                }
+              } catch (parseErr) {
+                if (parseErr instanceof SyntaxError) continue;
+                throw parseErr;
+              }
+            }
+          }
+
+          if (!aiChatState.messages[replyIndex].text.trim()) {
+            aiChatState.messages[replyIndex].text = 'No response returned.';
+          }
+        } else {
+          const fnData = await fnRes.json();
+          aiChatState.messages[replyIndex].text = fnData?.text || 'No response returned.';
+        }
       } catch (err) {
-        aiChatState.messages[aiChatState.messages.length - 1].text = `Error: ${err.message}`;
+        aiChatState.messages[replyIndex].text = `Error: ${err.message}`;
       } finally {
         aiChatState.isLoading = false;
         renderAiMessages();
