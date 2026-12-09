@@ -493,13 +493,10 @@
             <span class="font-bold text-cozy-sage block">Signed in:</span>
             <span id="active-session-email" class="font-semibold truncate block mt-0.5">Local Guest</span>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <button type="button" id="manual-sync-btn" onclick="syncAllCoursesToSupabase()" class="hidden px-3 py-1.5 rounded-full bg-cozy-sage text-white font-semibold hover:opacity-95">Sync Now</button>
-            <button type="button" onclick="signOutToLanding()" class="px-3 py-1.5 rounded-full bg-red-500/15 text-red-500 font-semibold hover:bg-red-500/25">Sign Out</button>
-          </div>
+          <button type="button" onclick="signOutToLanding()" class="px-3.5 py-1.5 rounded-full bg-red-500/15 text-red-500 font-semibold hover:bg-red-500/25 shrink-0">Sign Out</button>
         </div>
         <p class="text-[11px] text-parchment-muted dark:text-cocoa-muted leading-relaxed">
-          Signing out returns you to the main Sign In / Create Account screen. Your notebooks, uploaded files, and Margin Notes stay private to your own account.
+          All notebooks, lecture files, study progress, and Margin Notes save and sync automatically to your cloud account.
         </p>
       </div>
     </div>
@@ -716,6 +713,7 @@
     let supabaseClient = null;
     let supabaseUser = null;
     let cloudSyncTimer = null;
+    let lastCloudSyncError = null;
 
     let activeCourseId = null;
     let editingCourseId = null;
@@ -729,67 +727,83 @@
       activeTabItemId: null,
       extractedDocTexts: new Map(),
       pptxSlidesCache: new Map(),
-      activePptxSlideIndex: 0,
       pdfDocCache: new Map(),
+      activePptxSlideIndex: 0,
       activePdfPageNum: 1,
-      pdfZoom: 1.25
+      pdfZoom: 1.15
     };
 
     const aiChatState = {
       messages: [
         {
           role: 'assistant',
-          text: 'Welcome to your Study Desk! Open any lecture file (PDF, PPTX, DOCX, or TXT) and ask me to summarize key concepts, explain formulas, or quiz you.'
+          text: 'Welcome to your Study Companion! Open any lecture file (PDF, PPTX, DOCX, or TXT) and ask me to summarize slides, explain formulas, or quiz you.'
         }
       ],
       isLoading: false
     };
 
-    function hideToastBanner() {
-      document.getElementById('toast-banner')?.classList.add('hidden');
+    function recalculateCourseProgress(course) {
+      if (!course) return 0;
+      const items = Array.isArray(course.items) ? course.items : [];
+      if (items.length === 0) {
+        course.progress = 0;
+        return 0;
+      }
+      const studiedCount = items.filter((it) => Boolean(it.studied)).length;
+      const pct = Math.round((studiedCount / items.length) * 100);
+      course.progress = pct;
+      return pct;
     }
 
-    function showToast(msg, type = 'info', customTitle = null) {
-      const el = document.getElementById('toast-banner');
+    function getUserDisplayName() {
+      if (!supabaseUser) return 'Student';
+      const metaName = supabaseUser.user_metadata?.display_name || supabaseUser.user_metadata?.full_name;
+      if (metaName && String(metaName).trim()) return String(metaName).trim();
+      return (supabaseUser.email || 'Student').split('@')[0];
+    }
+
+    function showToast(message, type = 'info', title = 'Notice') {
+      const banner = document.getElementById('toast-banner');
       const titleEl = document.getElementById('toast-title');
       const msgEl = document.getElementById('toast-message');
       const iconWrap = document.getElementById('toast-icon-wrap');
       const iconEl = document.getElementById('toast-icon');
-      if (!el || !titleEl || !msgEl) return;
+      if (!banner || !titleEl || !msgEl) return;
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
 
       const styles = {
-        error: {
-          title: customTitle || 'Something went wrong',
-          card: 'bg-red-950/95 text-red-50 border-red-500/50',
-          iconBg: 'bg-red-500/20 text-red-300',
-          icon: 'alert-circle'
-        },
         success: {
-          title: customTitle || 'Success',
-          card: 'bg-emerald-950/95 text-emerald-50 border-emerald-500/50',
-          iconBg: 'bg-emerald-500/20 text-emerald-300',
+          banner: 'bg-parchment-card/95 dark:bg-cocoa-card/95 border-cozy-sage/45 text-parchment-text dark:text-cocoa-text',
+          wrap: 'bg-cozy-sage/15 text-cozy-sage',
           icon: 'check-circle-2'
         },
+        error: {
+          banner: 'bg-parchment-card/95 dark:bg-cocoa-card/95 border-red-500/45 text-parchment-text dark:text-cocoa-text',
+          wrap: 'bg-red-500/15 text-red-500',
+          icon: 'alert-circle'
+        },
         info: {
-          title: customTitle || 'Study Desk',
-          card: 'bg-parchment-card/95 dark:bg-cocoa-card/95 text-parchment-text dark:text-cocoa-text border-parchment-border dark:border-cocoa-border',
-          iconBg: 'bg-cozy-terracotta/15 text-cozy-terracotta',
+          banner: 'bg-parchment-card/95 dark:bg-cocoa-card/95 border-parchment-border dark:border-cocoa-border text-parchment-text dark:text-cocoa-text',
+          wrap: 'bg-cozy-terracotta/15 text-cozy-terracotta',
           icon: 'info'
         }
       };
-
       const cfg = styles[type] || styles.info;
-      el.className = `fixed top-5 right-5 z-50 w-full max-w-sm rounded-2xl border px-4 py-3.5 shadow-2xl backdrop-blur-md flex items-start gap-3 transition-all ${cfg.card}`;
-      if (iconWrap) iconWrap.className = `w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${cfg.iconBg}`;
+      banner.className = `fixed top-5 right-5 z-50 w-full max-w-sm rounded-2xl border px-4 py-3.5 shadow-2xl backdrop-blur-md flex items-start gap-3 transition-all ${cfg.banner}`;
+      if (iconWrap) iconWrap.className = `w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${cfg.wrap}`;
       if (iconEl) iconEl.setAttribute('data-lucide', cfg.icon);
-      titleEl.textContent = cfg.title;
-      msgEl.textContent = msg;
 
-      el.classList.remove('hidden');
-      lucide.createIcons({ nodes: [el] });
+      banner.classList.remove('hidden');
+      lucide.createIcons({ nodes: [banner] });
+      clearTimeout(banner._timer);
+      banner._timer = setTimeout(hideToastBanner, 4200);
+    }
 
-      clearTimeout(el._timer);
-      el._timer = setTimeout(() => el.classList.add('hidden'), type === 'error' ? 5500 : 3500);
+    function hideToastBanner() {
+      document.getElementById('toast-banner')?.classList.add('hidden');
     }
 
     function showLandingAlert(title, msg, type = 'error') {
@@ -799,16 +813,15 @@
       const iconEl = document.getElementById('landing-form-alert-icon');
       if (!box || !titleEl || !msgEl) return;
 
-      if (type === 'success') {
-        box.className = 'rounded-2xl border border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-200 p-3.5 text-xs flex items-start gap-2.5 transition-all';
-        if (iconEl) iconEl.setAttribute('data-lucide', 'check-circle-2');
-      } else {
-        box.className = 'rounded-2xl border border-red-500/45 bg-red-500/12 text-red-700 dark:text-red-200 p-3.5 text-xs flex items-start gap-2.5 transition-all';
-        if (iconEl) iconEl.setAttribute('data-lucide', 'alert-circle');
-      }
-
       titleEl.textContent = title;
       msgEl.textContent = msg;
+      if (type === 'success') {
+        box.className = 'rounded-2xl border border-cozy-sage/40 bg-cozy-sage/12 text-cozy-sage p-3.5 text-xs flex items-start gap-2.5 transition-all';
+        if (iconEl) iconEl.setAttribute('data-lucide', 'check-circle-2');
+      } else {
+        box.className = 'rounded-2xl border border-red-500/40 bg-red-500/12 text-red-500 p-3.5 text-xs flex items-start gap-2.5 transition-all';
+        if (iconEl) iconEl.setAttribute('data-lucide', 'alert-circle');
+      }
       box.classList.remove('hidden');
       lucide.createIcons({ nodes: [box] });
     }
@@ -818,80 +831,67 @@
     }
 
     function formatFriendlyAuthError(rawMsg) {
-      const m = String(rawMsg || '');
-      if (/invalid login credentials/i.test(m)) {
+      const msg = String(rawMsg || 'Authentication failed.');
+      if (/invalid login credentials/i.test(msg)) {
         return {
           title: 'Incorrect email or password',
-          msg: 'Please double-check your email and password, or click "Create Account" if you are new.'
+          msg: 'Double-check your email and password, or click "Create Account" if you have not registered yet.'
         };
       }
-      if (/email not confirmed/i.test(m)) {
+      if (/email not confirmed/i.test(msg)) {
         return {
-          title: 'Email confirmation required',
-          msg: 'Please check your inbox (and spam folder) for your confirmation link before signing in.'
+          title: 'Email verification required',
+          msg: 'Check your inbox (and spam folder) for the confirmation link sent when you registered.'
         };
       }
-      if (/user already registered/i.test(m)) {
-        return {
-          title: 'Account already exists',
-          msg: 'That email is already registered. Switch to the Sign In tab to log into your Study Desk.'
-        };
-      }
-      if (/invalid api key/i.test(m)) {
-        return {
-          title: 'Connection key rejected',
-          msg: 'Supabase rejected the API key. Verify your project URL and publishable key.'
-        };
-      }
-      return {
-        title: 'Authentication error',
-        msg: m || 'Unable to complete the request right now. Please try again.'
-      };
+      return { title: 'Sign-in issue', msg };
     }
 
-    function getUserDisplayName() {
-      if (supabaseUser) {
-        return (
-          supabaseUser.user_metadata?.display_name ||
-          supabaseUser.email?.split('@')[0] ||
-          'Student'
-        );
-      }
-      return 'Guest';
-    }
-
-    function recalculateCourseProgress(course) {
-      if (!course) return 0;
-      const items = course.items || [];
-      if (items.length === 0) {
-        course.progress = 0;
-        return 0;
-      }
-      const studiedCount = items.filter((it) => Boolean(it.studied)).length;
-      course.progress = Math.round((studiedCount / items.length) * 100);
-      return course.progress;
-    }
-
-    // =========================================================================
-    // 3. SUPABASE AUTH, CLOUD DATABASE & CLOUD FILE STORAGE
-    // =========================================================================
     function initSupabaseClient() {
-      if (!window.supabase) return false;
       try {
-        supabaseClient = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
-        supabaseClient.auth.onAuthStateChange((event, session) => {
-          supabaseUser = session?.user || null;
-          if (event === 'PASSWORD_RECOVERY') {
-            showAuthenticatedAppShell();
-            document.getElementById('reset-password-modal')?.classList.remove('hidden');
-            lucide.createIcons();
-          }
-          updateAccountStatusUI();
-        });
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') return false;
+        if (!supabaseClient) {
+          supabaseClient = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
+          supabaseClient.auth.onAuthStateChange((event, session) => {
+            if (event === 'PASSWORD_RECOVERY') {
+              supabaseUser = session?.user || supabaseUser;
+              showAuthenticatedAppShell();
+              document.getElementById('reset-password-modal')?.classList.remove('hidden');
+            }
+          });
+        }
         return true;
-      } catch (err) {
-        console.warn('Supabase init error:', err);
+      } catch (e) {
+        console.warn('Supabase init warning:', e);
         return false;
+      }
+    }
+
+    function getUserScopedStorageKey(baseKey, userIdOverride = null) {
+      const uid = userIdOverride || supabaseUser?.id || 'guest';
+      return `${baseKey}_${uid}`;
+    }
+
+    function loadUserScopedState(userIdOverride = null) {
+      courses = loadJson(getUserScopedStorageKey(COURSES_STORAGE_KEY, userIdOverride), DEFAULT_COURSES);
+      slideNotesMap = loadJson(getUserScopedStorageKey(NOTES_STORAGE_KEY, userIdOverride), {});
+    }
+
+    function saveUserScopedState(userIdOverride = null) {
+      saveJson(getUserScopedStorageKey(COURSES_STORAGE_KEY, userIdOverride), courses);
+      saveJson(getUserScopedStorageKey(NOTES_STORAGE_KEY, userIdOverride), slideNotesMap);
+    }
+
+    function setCloudSyncStatus(statusText, isError = false) {
+      lastCloudSyncError = isError ? statusText : null;
+      const el = document.getElementById('cloud-sync-status-text');
+      const dot = document.getElementById('cloud-sync-dot');
+      if (el) {
+        el.textContent = statusText;
+        el.className = isError ? 'text-red-500 font-semibold' : 'text-cozy-sage font-semibold';
+      }
+      if (dot && supabaseUser) {
+        dot.className = isError ? 'w-2 h-2 rounded-full bg-red-500' : 'w-2 h-2 rounded-full bg-cozy-sage';
       }
     }
 
@@ -952,6 +952,7 @@
         supabaseUser = data.user;
         guestModeActive = false;
         localStorage.removeItem(GUEST_MODE_KEY);
+        loadUserScopedState(supabaseUser.id);
         await pullCoursesFromSupabase();
         showAuthenticatedAppShell();
         showToast(`Welcome back, ${getUserDisplayName()}!`, 'success', 'Signed In');
@@ -992,8 +993,7 @@
           localStorage.removeItem(GUEST_MODE_KEY);
           courses = [];
           slideNotesMap = {};
-          saveJson(COURSES_STORAGE_KEY, courses);
-          saveJson(NOTES_STORAGE_KEY, slideNotesMap);
+          saveUserScopedState(supabaseUser.id);
           showAuthenticatedAppShell();
           showToast(`Welcome to your new Study Desk, ${name}!`, 'success', 'Account Created');
         } else {
@@ -1069,21 +1069,25 @@
     function enterLocalGuestShelf() {
       guestModeActive = true;
       localStorage.setItem(GUEST_MODE_KEY, 'true');
+      loadUserScopedState('guest');
       showAuthenticatedAppShell();
       showToast('Opened Local Guest Study Desk (saved in this browser).', 'info', 'Guest Mode');
     }
 
     async function signOutToLanding() {
+      clearTimeout(cloudSyncTimer);
       if (supabaseClient && supabaseUser) {
+        saveUserScopedState(supabaseUser.id);
+        await syncAllCoursesToSupabase(true);
         await supabaseClient.auth.signOut();
+      } else {
+        saveUserScopedState('guest');
       }
       supabaseUser = null;
       guestModeActive = false;
       localStorage.removeItem(GUEST_MODE_KEY);
       courses = [];
       slideNotesMap = {};
-      saveJson(COURSES_STORAGE_KEY, courses);
-      saveJson(NOTES_STORAGE_KEY, slideNotesMap);
       closeAuthModal();
       showLandingAuthGate();
       showToast('Signed out. Your desk is locked.', 'info', 'Signed Out');
@@ -1102,30 +1106,27 @@
       const label = document.getElementById('account-btn-label');
       const dot = document.getElementById('cloud-sync-dot');
       const sessionEmail = document.getElementById('active-session-email');
-      const syncBtn = document.getElementById('manual-sync-btn');
 
       if (supabaseUser) {
         const name = getUserDisplayName();
         if (label) label.textContent = name;
         if (dot) dot.className = 'w-2 h-2 rounded-full bg-cozy-sage';
         if (sessionEmail) sessionEmail.textContent = `${name} (${supabaseUser.email})`;
-        if (syncBtn) syncBtn.classList.remove('hidden');
       } else {
         if (label) label.textContent = 'Guest';
         if (dot) dot.className = 'w-2 h-2 rounded-full bg-cozy-ochre';
         if (sessionEmail) sessionEmail.textContent = 'Local Guest (Browser Only)';
-        if (syncBtn) syncBtn.classList.add('hidden');
       }
     }
 
     function persistCoursesAndScheduleCloudSync() {
-      saveJson(COURSES_STORAGE_KEY, courses);
-      saveJson(NOTES_STORAGE_KEY, slideNotesMap);
+      const uid = supabaseUser?.id || 'guest';
+      saveUserScopedState(uid);
       if (!supabaseClient || !supabaseUser) return;
       clearTimeout(cloudSyncTimer);
       cloudSyncTimer = setTimeout(() => {
         syncAllCoursesToSupabase(true);
-      }, 900);
+      }, 250);
     }
 
     async function pullCoursesFromSupabase() {
@@ -1139,11 +1140,17 @@
 
         if (error) {
           console.warn('Supabase pull warning:', error.message);
+          setCloudSyncStatus(`Cloud read error: ${error.message}`, true);
           return;
         }
 
         if (Array.isArray(data) && data.length > 0) {
+          const restoredNotes = {};
           courses = data.map((row) => {
+            const items = Array.isArray(row.items) ? row.items : [];
+            if (row.notes && typeof row.notes === 'object') {
+              Object.assign(restoredNotes, row.notes);
+            }
             const c = {
               id: row.course_id,
               title: row.title,
@@ -1151,15 +1158,22 @@
               progress: row.progress || 0,
               theme: row.theme || 'terracotta',
               starred: Boolean(row.starred),
-              items: Array.isArray(row.items) ? row.items : []
+              items
             };
             recalculateCourseProgress(c);
             return c;
           });
-          saveJson(COURSES_STORAGE_KEY, courses);
+          slideNotesMap = { ...slideNotesMap, ...restoredNotes };
+          saveUserScopedState(supabaseUser.id);
+          setCloudSyncStatus(`Synced (${courses.length} notebooks loaded)`, false);
         } else {
-          courses = [];
-          saveJson(COURSES_STORAGE_KEY, courses);
+          // If cloud returned 0 rows but this user has local cached notebooks, push them up instead of erasing them
+          loadUserScopedState(supabaseUser.id);
+          if (courses.length > 0) {
+            await syncAllCoursesToSupabase(true);
+          } else {
+            setCloudSyncStatus('Connected (0 notebooks in cloud)', false);
+          }
         }
 
         if (!document.getElementById('bookshelf-view')?.classList.contains('hidden')) {
@@ -1167,34 +1181,56 @@
         }
       } catch (err) {
         console.warn('Pull courses exception:', err);
+        setCloudSyncStatus(`Cloud read error: ${err.message}`, true);
       }
     }
 
-    async function syncAllCoursesToSupabase(silent = false) {
+    async function syncAllCoursesToSupabase(silent = true) {
       if (!supabaseClient || !supabaseUser) return;
       try {
-        const payload = courses.map((c, idx) => ({
-          user_id: supabaseUser.id,
-          course_id: c.id,
-          title: c.title,
-          subtitle: c.subtitle || '',
-          progress: recalculateCourseProgress(c),
-          theme: c.theme || 'terracotta',
-          starred: Boolean(c.starred),
-          items: Array.isArray(c.items) ? c.items : [],
-          sort_order: idx,
-          updated_at: new Date().toISOString()
-        }));
+        const payload = courses.map((c, idx) => {
+          const courseNotes = {};
+          for (const it of c.items || []) {
+            if (slideNotesMap[it.fileId]?.length) {
+              courseNotes[it.fileId] = slideNotesMap[it.fileId];
+            }
+          }
+          return {
+            user_id: supabaseUser.id,
+            course_id: c.id,
+            course_key: c.id,
+            title: c.title,
+            subtitle: c.subtitle || '',
+            progress: recalculateCourseProgress(c),
+            theme: c.theme || 'terracotta',
+            starred: Boolean(c.starred),
+            items: Array.isArray(c.items) ? c.items : [],
+            notes: courseNotes,
+            sort_order: idx,
+            updated_at: new Date().toISOString()
+          };
+        });
 
         if (payload.length > 0) {
-          const { error } = await supabaseClient
+          let { error } = await supabaseClient
             .from('user_courses')
             .upsert(payload, { onConflict: 'user_id,course_id' });
+
+          // Fallback if user_courses lacks a composite unique constraint on (user_id, course_id)
+          if (error && /no unique or exclusion constraint matching/i.test(error.message)) {
+            await supabaseClient.from('user_courses').delete().eq('user_id', supabaseUser.id);
+            const retry = await supabaseClient.from('user_courses').insert(payload);
+            error = retry.error;
+          }
+
           if (error) throw error;
         }
+        setCloudSyncStatus(`Last synced at ${new Date().toLocaleTimeString()}`, false);
         if (!silent) showToast('Notebooks & files synced to your cloud account!', 'success', 'Cloud Synced');
       } catch (err) {
-        if (!silent) showToast(`Sync failed: ${err.message}`, 'error', 'Sync Error');
+        console.warn('Background cloud sync warning:', err.message);
+        setCloudSyncStatus(`Sync error: ${err.message}`, true);
+        showToast(`Cloud save failed: ${err.message}`, 'error', 'Cloud Sync Error');
       }
     }
 
@@ -1210,6 +1246,7 @@
         });
       if (error) {
         console.warn('Cloud file upload warning:', error.message);
+        showToast(`File "${file.name}" saved locally, but cloud storage upload failed: ${error.message}`, 'error', 'Storage Bucket Warning');
         return null;
       }
       return storagePath;
@@ -2152,14 +2189,14 @@
       if (!slideNotesMap[activeTab.fileId]) slideNotesMap[activeTab.fileId] = [];
       slideNotesMap[activeTab.fileId].push({ id: 'note-' + Date.now(), pageNum, text });
       textInput.value = '';
-      saveJson(NOTES_STORAGE_KEY, slideNotesMap);
+      persistCoursesAndScheduleCloudSync();
       renderCurrentSlideNotes();
     }
 
     function deleteSlideNote(fileId, noteId) {
       if (!slideNotesMap[fileId]) return;
       slideNotesMap[fileId] = slideNotesMap[fileId].filter((n) => n.id !== noteId);
-      saveJson(NOTES_STORAGE_KEY, slideNotesMap);
+      persistCoursesAndScheduleCloudSync();
       renderCurrentSlideNotes();
     }
 
@@ -2494,6 +2531,7 @@
         if (data?.session?.user) {
           supabaseUser = data.session.user;
           guestModeActive = false;
+          loadUserScopedState(supabaseUser.id);
           await pullCoursesFromSupabase();
           showAuthenticatedAppShell();
           return;
@@ -2501,6 +2539,7 @@
       }
 
       if (guestModeActive) {
+        loadUserScopedState('guest');
         showAuthenticatedAppShell();
       } else {
         showLandingAuthGate();
