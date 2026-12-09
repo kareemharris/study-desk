@@ -12,6 +12,8 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
   <!-- JSZip for PPTX slide text extraction -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- PDF.js for native PDF canvas rendering and text extraction -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <!-- Supabase JS v2 Client -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <!-- Google Fonts: Newsreader (Warm Serif) + Inter + Cairo + JetBrains Mono -->
@@ -117,17 +119,17 @@
               <span>Private Cloud Shelf</span>
             </div>
             <p class="text-[11px] text-parchment-muted dark:text-cocoa-muted">
-              Protected by Supabase Auth &amp; Row-Level Security so each friend sees only their own notebooks.
+              Protected by Supabase Auth &amp; Row-Level Security so each friend sees only their own notebooks and uploaded files.
             </p>
           </div>
 
           <div class="p-3.5 rounded-2xl bg-parchment-card/85 dark:bg-cocoa-card/85 border border-parchment-border dark:border-cocoa-border space-y-1">
             <div class="flex items-center gap-1.5 font-semibold text-cozy-terracotta">
               <i data-lucide="sparkles" class="w-4 h-4"></i>
-              <span>Bring Your Own AI Key</span>
+              <span>Built-In AI Study Companion</span>
             </div>
             <p class="text-[11px] text-parchment-muted dark:text-cocoa-muted">
-              Each student uses their own Gemini key stored locally in their browser for slide summaries &amp; quizzes.
+              Sign in to chat with Gemini 3 Flash about your PDF, PPTX &amp; DOCX slides with zero API key setup.
             </p>
           </div>
         </div>
@@ -153,7 +155,7 @@
           <button type="button" id="landing-tab-signup" onclick="switchLandingTab('signup')" class="py-2 rounded-xl text-parchment-muted dark:text-cocoa-muted transition">Create Account</button>
         </div>
 
-        <!-- Inline Form Alert Banner (Professional Error / Info Callout) -->
+        <!-- Inline Form Alert Banner -->
         <div id="landing-form-alert" class="hidden rounded-2xl border p-3.5 text-xs flex items-start gap-2.5 transition-all" role="alert">
           <i id="landing-form-alert-icon" data-lucide="alert-circle" class="w-4 h-4 shrink-0 mt-0.5"></i>
           <div class="flex-1 min-w-0 space-y-0.5">
@@ -172,7 +174,12 @@
             <input id="landing-signin-email" type="email" required placeholder="you@university.edu" class="w-full px-3.5 py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
           </div>
           <div>
-            <label class="block font-semibold mb-1">Password</label>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block font-semibold">Password</label>
+              <button type="button" onclick="handleForgotPassword()" class="text-[11px] font-semibold text-cozy-terracotta hover:underline">
+                Forgot password?
+              </button>
+            </div>
             <input id="landing-signin-password" type="password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
           </div>
           <button type="submit" id="landing-signin-btn" class="w-full py-2.5 rounded-xl bg-cozy-terracotta text-white font-semibold hover:opacity-95 transition shadow-xs">
@@ -250,6 +257,12 @@
           <span class="hidden sm:inline">Study Companion</span>
         </button>
 
+        <!-- Study Room Tools Widget Toggle -->
+        <button type="button" id="header-tools-btn" onclick="toggleStudyToolsModal()" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-parchment-border dark:border-cocoa-border bg-parchment-surface dark:bg-cocoa-surface text-xs font-semibold hover:border-cozy-terracotta transition" title="Open Calculator & Converters">
+          <i data-lucide="calculator" class="w-3.5 h-3.5 text-cozy-sage"></i>
+          <span class="hidden sm:inline">Tools</span>
+        </button>
+
         <!-- Bookshelf New Notebook -->
         <button type="button" id="header-new-course-btn" onclick="openCourseEditorModal(null)" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-cozy-terracotta text-white text-xs font-semibold hover:opacity-95 transition shadow-xs">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
@@ -299,7 +312,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="relative flex-1 min-w-[200px] max-w-md">
             <i data-lucide="search" class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-parchment-muted dark:text-cocoa-muted"></i>
-            <input id="shelf-search-input" type="text" oninput="renderBookshelf()" placeholder="Search your notebooks..." class="w-full pl-10 pr-4 py-2 rounded-full text-xs bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
+            <input id="shelf-search-input" name="shelf_notebook_search" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" oninput="renderBookshelf()" placeholder="Search your notebooks..." class="w-full pl-10 pr-4 py-2 rounded-full text-xs bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
           </div>
 
           <div class="flex items-center gap-2">
@@ -322,11 +335,11 @@
     </div>
 
     <!-- =================================================================== -->
-    <!-- STUDY ROOM VIEW (SLIDES + MARGIN NOTES + BASE CONVERTER + AI)       -->
+    <!-- STUDY ROOM VIEW (SLIDES + MARGIN NOTES + AI COMPANION)              -->
     <!-- =================================================================== -->
     <div id="study-room-view" class="hidden flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
 
-      <!-- Left Sidebar: Notebook Files & Base Converter -->
+      <!-- Left Sidebar: Notebook Files -->
       <aside class="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-parchment-border dark:border-cocoa-border bg-parchment-surface/65 dark:bg-cocoa-surface/75 flex flex-col max-h-60 lg:max-h-none min-h-0">
         <div class="p-3.5 border-b border-parchment-border dark:border-cocoa-border space-y-2.5">
           <div class="flex items-center justify-between gap-2">
@@ -337,33 +350,11 @@
 
           <div class="relative">
             <i data-lucide="search" class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-parchment-muted dark:text-cocoa-muted"></i>
-            <input id="sidebar-search-input" type="text" oninput="renderWorkspaceSidebar()" placeholder="Filter lecture files..." class="w-full pl-8 pr-2.5 py-1.5 rounded-xl text-xs bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
+            <input id="sidebar-search-input" name="sidebar_file_filter" type="search" autocomplete="off" data-lpignore="true" data-form-type="other" oninput="renderWorkspaceSidebar()" placeholder="Filter lecture files..." class="w-full pl-8 pr-2.5 py-1.5 rounded-xl text-xs bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
           </div>
         </div>
 
         <div id="materials-list-container" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
-
-        <!-- Quick DEC / HEX / BIN Converter -->
-        <div class="hidden lg:block p-3.5 border-t border-parchment-border dark:border-cocoa-border bg-parchment-card/70 dark:bg-cocoa-card/60 space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-parchment-muted dark:text-cocoa-muted">Base Scratchpad</span>
-            <span class="text-[10px] font-mono text-cozy-sage font-semibold">DEC / HEX / BIN</span>
-          </div>
-          <div class="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
-            <div>
-              <label class="block text-[9px] text-parchment-muted dark:text-cocoa-muted mb-0.5">DEC</label>
-              <input id="conv-dec" type="text" value="42" oninput="syncBaseConverter('dec')" class="w-full px-2 py-1 rounded-lg bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none" />
-            </div>
-            <div>
-              <label class="block text-[9px] text-parchment-muted dark:text-cocoa-muted mb-0.5">HEX</label>
-              <input id="conv-hex" type="text" value="2A" oninput="syncBaseConverter('hex')" class="w-full px-2 py-1 rounded-lg bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none" />
-            </div>
-            <div>
-              <label class="block text-[9px] text-parchment-muted dark:text-cocoa-muted mb-0.5">BIN</label>
-              <input id="conv-bin" type="text" value="00101010" oninput="syncBaseConverter('bin')" class="w-full px-2 py-1 rounded-lg bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none" />
-            </div>
-          </div>
-        </div>
       </aside>
 
       <!-- Center Stage: Tabs + File Viewer + Margin Notes -->
@@ -415,22 +406,9 @@
             </div>
             <div>
               <h2 class="text-xs font-bold leading-none">Study Companion</h2>
-              <p class="text-[10px] text-parchment-muted dark:text-cocoa-muted mt-0.5">Gemini 3 Flash • Your Personal Key</p>
+              <p id="ai-companion-subtitle" class="text-[10px] text-parchment-muted dark:text-cocoa-muted mt-0.5">Gemini 3 Flash • Cloud Connected</p>
             </div>
           </div>
-          <button type="button" onclick="toggleApiKeySettings()" title="Configure Your Gemini API Key" class="p-1.5 rounded-lg hover:bg-parchment-surface dark:hover:bg-cocoa-surface text-parchment-muted dark:text-cocoa-muted">
-            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
-          </button>
-        </div>
-
-        <div id="api-key-panel" class="hidden p-3.5 bg-parchment-surface/70 dark:bg-cocoa-surface border-b border-parchment-border dark:border-cocoa-border space-y-2">
-          <label class="block text-[10px] font-bold uppercase tracking-wider text-parchment-muted dark:text-cocoa-muted">Your Google AI Studio API Key</label>
-          <div class="flex gap-1.5">
-            <input id="gemini-api-key-input" type="password" placeholder="AIzaSy..." class="flex-1 px-2.5 py-1 rounded-lg text-xs font-mono bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border focus:outline-none" />
-            <button type="button" onclick="saveGeminiApiKey()" class="px-2.5 py-1 rounded-lg bg-cozy-terracotta text-white text-xs font-semibold">Save</button>
-            <button type="button" onclick="clearGeminiApiKey()" class="px-2 py-1 rounded-lg border border-parchment-border dark:border-cocoa-border text-[11px] font-semibold">Clear</button>
-          </div>
-          <p class="text-[10px] text-parchment-muted dark:text-cocoa-muted">Stored locally in your browser only—never shared or uploaded.</p>
         </div>
 
         <div id="ai-chat-messages" class="flex-1 overflow-y-auto p-3 space-y-2.5 text-xs"></div>
@@ -441,7 +419,7 @@
             <button type="button" onclick="quickAiPrompt('Quiz me with 3 exam-style questions based on this notebook.')" class="shrink-0 px-2.5 py-1 rounded-full bg-parchment-surface dark:bg-cocoa-surface text-[10px] font-medium hover:border-cozy-terracotta border border-transparent transition">Quiz me</button>
           </div>
           <div class="flex gap-1.5">
-            <input id="ai-user-input" type="text" onkeydown="if(event.key==='Enter') sendAiMessage()" placeholder="Ask about your slides..." class="flex-1 px-3 py-1.5 rounded-xl text-xs bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
+            <input id="ai-user-input" name="study_companion_prompt" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-form-type="other" onkeydown="if(event.key==='Enter') sendAiMessage()" placeholder="Ask about your slides..." class="flex-1 px-3 py-1.5 rounded-xl text-xs bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
             <button type="button" onclick="sendAiMessage()" class="p-2 rounded-xl bg-cozy-terracotta text-white font-bold hover:opacity-95 transition">
               <i data-lucide="send" class="w-3.5 h-3.5"></i>
             </button>
@@ -457,7 +435,7 @@
   <div id="course-editor-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-3xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
-        <h3 id="modal-course-title" class="font-serif text-lg font-semibold">New Notebook</h3>
+        <h3 id="modal-course-title" class="font-serif text-lg font-semibold">New Course</h3>
         <button type="button" onclick="closeCourseEditorModal()" class="p-1.5 rounded-full text-parchment-muted dark:text-cocoa-muted hover:bg-parchment-surface dark:hover:bg-cocoa-surface">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
@@ -465,37 +443,30 @@
 
       <div class="space-y-3 text-xs">
         <div>
-          <label class="block font-semibold mb-1">Notebook / Subject Title</label>
-          <input id="edit-course-title" type="text" placeholder="e.g. Assembly Language & Microprocessors" class="w-full px-3.5 py-2 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
+          <label class="block font-semibold mb-1">Course Name</label>
+          <input id="edit-course-title" name="notebook_course_name" type="text" autocomplete="off" data-lpignore="true" onkeydown="if(event.key==='Enter') saveCourseEditorModal()" placeholder="Enter course name" class="w-full px-3.5 py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
         </div>
 
         <div>
-          <label class="block font-semibold mb-1">Course Code / Semester Subtitle</label>
-          <input id="edit-course-subtitle" type="text" placeholder="e.g. CS224 • Fall Semester" class="w-full px-3.5 py-2 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
+          <label class="block font-semibold mb-1">Cloth Cover Color</label>
+          <select id="edit-course-theme" class="w-full px-3.5 py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta">
+            <option value="terracotta">Terracotta Clay</option>
+            <option value="sage">Sage Leaf</option>
+            <option value="ochre">Warm Ochre</option>
+            <option value="plum">Damson Plum</option>
+            <option value="slate">Slate Ink</option>
+            <option value="espresso">Roasted Espresso</option>
+          </select>
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block font-semibold mb-1">Progress (%)</label>
-            <input id="edit-course-progress" type="number" min="0" max="100" value="0" class="w-full px-3.5 py-2 rounded-xl font-mono bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
-          </div>
-          <div>
-            <label class="block font-semibold mb-1">Cloth Cover Color</label>
-            <select id="edit-course-theme" class="w-full px-3.5 py-2 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta">
-              <option value="terracotta">Terracotta Clay</option>
-              <option value="sage">Sage Leaf</option>
-              <option value="ochre">Warm Ochre</option>
-              <option value="plum">Damson Plum</option>
-              <option value="slate">Slate Ink</option>
-              <option value="espresso">Roasted Espresso</option>
-            </select>
-          </div>
-        </div>
+        <p class="text-[11px] text-parchment-muted dark:text-cocoa-muted">
+          Study progress updates automatically as you open and study your lecture files.
+        </p>
       </div>
 
       <div class="flex items-center justify-end gap-2 pt-2 border-t border-parchment-border dark:border-cocoa-border">
         <button type="button" onclick="closeCourseEditorModal()" class="px-4 py-1.5 rounded-full border border-parchment-border dark:border-cocoa-border text-xs font-semibold">Cancel</button>
-        <button type="button" onclick="saveCourseEditorModal()" class="px-5 py-1.5 rounded-full bg-cozy-terracotta text-white text-xs font-semibold">Save Notebook</button>
+        <button type="button" onclick="saveCourseEditorModal()" class="px-5 py-1.5 rounded-full bg-cozy-terracotta text-white text-xs font-semibold">Save Course</button>
       </div>
     </div>
   </div>
@@ -508,7 +479,7 @@
       <div class="flex items-center justify-between">
         <div>
           <h3 class="font-serif text-lg font-semibold">Your Study Desk Account</h3>
-          <p id="auth-modal-subtitle" class="text-[11px] text-parchment-muted dark:text-cocoa-muted">Private per-user notebooks synced to the cloud</p>
+          <p id="auth-modal-subtitle" class="text-[11px] text-parchment-muted dark:text-cocoa-muted">Private per-user notebooks &amp; files synced to the cloud</p>
         </div>
         <button type="button" onclick="closeAuthModal()" class="p-1.5 rounded-full text-parchment-muted dark:text-cocoa-muted hover:bg-parchment-surface dark:hover:bg-cocoa-surface">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -528,9 +499,142 @@
           </div>
         </div>
         <p class="text-[11px] text-parchment-muted dark:text-cocoa-muted leading-relaxed">
-          Signing out returns you to the main Sign In / Create Account screen. Your notebooks, shelf order, and Margin Notes stay private to your own account.
+          Signing out returns you to the main Sign In / Create Account screen. Your notebooks, uploaded files, and Margin Notes stay private to your own account.
         </p>
       </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: CLOSABLE STUDY TOOLS WIDGET (CALCULATOR & CONVERTERS)        -->
+  <!-- ===================================================================== -->
+  <div id="study-tools-modal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-cozy-sage/15 text-cozy-sage flex items-center justify-center">
+            <i data-lucide="calculator" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="font-serif text-lg font-semibold leading-none">Study Tools</h3>
+            <p class="text-[10px] text-parchment-muted dark:text-cocoa-muted mt-0.5">Calculator &amp; Quick Converters</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeStudyToolsModal()" class="p-1.5 rounded-full text-parchment-muted dark:text-cocoa-muted hover:bg-parchment-surface dark:hover:bg-cocoa-surface" aria-label="Close Study Tools">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Tool Tab Switcher -->
+      <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-parchment-surface dark:bg-cocoa-surface text-[11px] font-semibold">
+        <button type="button" id="tool-tab-calc" onclick="switchStudyToolTab('calc')" class="py-1.5 rounded-xl bg-cozy-terracotta text-white transition">Calculator</button>
+        <button type="button" id="tool-tab-base" onclick="switchStudyToolTab('base')" class="py-1.5 rounded-xl text-parchment-muted dark:text-cocoa-muted transition">Base (Hex/Bin)</button>
+        <button type="button" id="tool-tab-unit" onclick="switchStudyToolTab('unit')" class="py-1.5 rounded-xl text-parchment-muted dark:text-cocoa-muted transition">Units</button>
+      </div>
+
+      <!-- TAB 1: CALCULATOR -->
+      <div id="tool-panel-calc" class="space-y-3">
+        <div class="p-3 rounded-2xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border text-right font-mono">
+          <div id="calc-history" class="text-[11px] text-parchment-muted dark:text-cocoa-muted h-4 truncate">0</div>
+          <input id="calc-display" type="text" readonly value="0" class="w-full bg-transparent text-right text-xl font-bold focus:outline-none mt-0.5" />
+        </div>
+
+        <div class="grid grid-cols-4 gap-1.5 font-mono text-xs font-semibold">
+          <button type="button" onclick="calcAction('clear')" class="py-2.5 rounded-xl bg-red-500/15 text-red-500 hover:bg-red-500/25">AC</button>
+          <button type="button" onclick="calcAction('back')" class="py-2.5 rounded-xl bg-parchment-surface dark:bg-cocoa-surface hover:border-cozy-terracotta border border-transparent">⌫</button>
+          <button type="button" onclick="calcInput('%')" class="py-2.5 rounded-xl bg-parchment-surface dark:bg-cocoa-surface hover:border-cozy-terracotta border border-transparent">%</button>
+          <button type="button" onclick="calcInput('/')" class="py-2.5 rounded-xl bg-cozy-ochre/20 text-cozy-ochre hover:bg-cozy-ochre/30">÷</button>
+
+          <button type="button" onclick="calcInput('7')" class="py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface/70 border border-parchment-border dark:border-cocoa-border hover:border-cozy-terracotta">7</button>
+          <button type="button" onclick="calcInput('8')" class="py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface/70 border border-parchment-border dark:border-cocoa-border hover:border-cozy-terracotta">8</button>
+          <button type="button" onclick="calcInput('9')" class="py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface/70 border border-parchment-border dark:border-cocoa-border hover:border-cozy-terracotta">9</button>
+          <button type="button" onclick="calcInput('*')" class="py-2.5 rounded-xl bg-cozy-ochre/20 text-cozy-ochre hover:bg-cozy-ochre/30">×</button>
+
+          <button type="button" onclick="calcInput('4')" class="py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface/70 border border-parchment-border dark:border-cocoa-border hover:border-cozy-terracotta">4</button>
+          <button type="button" onclick="calcInput('5')" class="py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface/70 border border-parchment-border dark:border-cocoa-border hover:border-cozy-terracotta">5</button>
+          <button type="button" onclick="calcInput('6')" class="py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface/70 border border-parchment-border dark:border-cocoa-border hover:border-cozy-terracotta">6</button>
+          <button type="button" onclick="calcInput('-')" class="py-2.5 rounded-xl bg-cozy-ochre/20 text-cozy-ochre hover:bg-cozy-ochre/30">−</button>
+
+          <button type="button" onclick="calcInput('1')" class="py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface/70 border border-parchment-border dark:border-cocoa-border hover:border-cozy-terracotta">1</button>
+          <button type="button" onclick="calcInput('2')" class="py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface/70 border border-parchment-border dark:border-cocoa-border hover:border-cozy-terracotta">2</button>
+          <button type="button" onclick="calcInput('3')" class="py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface/70 border border-parchment-border dark:border-cocoa-border hover:border-cozy-terracotta">3</button>
+          <button type="button" onclick="calcInput('+')" class="py-2.5 rounded-xl bg-cozy-ochre/20 text-cozy-ochre hover:bg-cozy-ochre/30">+</button>
+
+          <button type="button" onclick="calcInput('(')" class="py-2.5 rounded-xl bg-parchment-surface dark:bg-cocoa-surface text-[11px]">(</button>
+          <button type="button" onclick="calcInput('0')" class="py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface/70 border border-parchment-border dark:border-cocoa-border hover:border-cozy-terracotta">0</button>
+          <button type="button" onclick="calcInput('.')" class="py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface/70 border border-parchment-border dark:border-cocoa-border hover:border-cozy-terracotta">.</button>
+          <button type="button" onclick="calcAction('equals')" class="py-2.5 rounded-xl bg-cozy-terracotta text-white hover:opacity-95">=</button>
+        </div>
+      </div>
+
+      <!-- TAB 2: NUMBER BASE CONVERTER (DEC / HEX / BIN / OCT) -->
+      <div id="tool-panel-base" class="hidden space-y-2.5 text-xs font-mono">
+        <div>
+          <label class="block text-[10px] font-sans font-semibold text-parchment-muted dark:text-cocoa-muted mb-1">Decimal (Base 10)</label>
+          <input id="conv-dec" type="text" value="42" oninput="syncBaseConverter('dec')" class="w-full px-3 py-2 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-sans font-semibold text-parchment-muted dark:text-cocoa-muted mb-1">Hexadecimal (Base 16)</label>
+          <input id="conv-hex" type="text" value="2A" oninput="syncBaseConverter('hex')" class="w-full px-3 py-2 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-sans font-semibold text-parchment-muted dark:text-cocoa-muted mb-1">Binary (Base 2)</label>
+          <input id="conv-bin" type="text" value="00101010" oninput="syncBaseConverter('bin')" class="w-full px-3 py-2 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-sans font-semibold text-parchment-muted dark:text-cocoa-muted mb-1">Octal (Base 8)</label>
+          <input id="conv-oct" type="text" value="52" oninput="syncBaseConverter('oct')" class="w-full px-3 py-2 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
+        </div>
+      </div>
+
+      <!-- TAB 3: UNIT & DATA CONVERTER -->
+      <div id="tool-panel-unit" class="hidden space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold mb-1">Category</label>
+          <select id="unit-category-select" onchange="populateUnitOptions()" class="w-full px-3 py-2 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none">
+            <option value="data">Digital Storage (B, KB, MB, GB)</option>
+            <option value="length">Length (cm, m, km, in, ft)</option>
+            <option value="mass">Mass (g, kg, lb, oz)</option>
+            <option value="temp">Temperature (°C, °F, K)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-semibold text-parchment-muted dark:text-cocoa-muted mb-1">From</label>
+            <input id="unit-from-val" type="number" value="1" oninput="computeUnitConversion()" class="w-full px-3 py-2 rounded-xl font-mono bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border mb-1.5 focus:outline-none" />
+            <select id="unit-from-type" onchange="computeUnitConversion()" class="w-full px-2.5 py-1.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border"></select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-semibold text-parchment-muted dark:text-cocoa-muted mb-1">To</label>
+            <input id="unit-to-val" type="text" readonly value="1024" class="w-full px-3 py-2 rounded-xl font-mono font-bold bg-parchment-surface dark:bg-cocoa-surface/60 border border-parchment-border dark:border-cocoa-border mb-1.5 focus:outline-none" />
+            <select id="unit-to-type" onchange="computeUnitConversion()" class="w-full px-2.5 py-1.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border"></select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: SET NEW PASSWORD (AFTER FORGOT PASSWORD EMAIL LINK)          -->
+  <!-- ===================================================================== -->
+  <div id="reset-password-modal" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-serif text-lg font-semibold">Set New Password</h3>
+        <button type="button" onclick="closeResetPasswordModal()" class="p-1.5 rounded-full text-parchment-muted dark:text-cocoa-muted hover:bg-parchment-surface dark:hover:bg-cocoa-surface">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form onsubmit="handleCompletePasswordReset(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold mb-1">New Password</label>
+          <input id="new-reset-password-input" type="password" required minlength="6" placeholder="At least 6 characters" class="w-full px-3.5 py-2.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border focus:outline-none focus:border-cozy-terracotta" />
+        </div>
+        <button type="submit" id="save-new-password-btn" class="w-full py-2.5 rounded-xl bg-cozy-terracotta text-white font-semibold hover:opacity-95 transition">
+          Update Password
+        </button>
+      </form>
     </div>
   </div>
 
@@ -558,10 +662,10 @@
     const COURSES_STORAGE_KEY = 'cozy_shelf_courses_blank_v1';
     const NOTES_STORAGE_KEY = 'cozy_shelf_notes_blank_v1';
     const GUEST_MODE_KEY = 'cozy_shelf_guest_mode_v1';
+    const STORAGE_BUCKET = 'study-files';
     const DB_NAME = 'CozyStudyShelfDB';
     const DB_STORE = 'files';
 
-    // Blank slate by default — no pre-loaded courses
     const DEFAULT_COURSES = [];
 
     const NOTEBOOK_COVERS = {
@@ -574,47 +678,8 @@
     };
 
     // =========================================================================
-    // 2. APPLICATION STATE & SUPABASE SYNC HELPERS
+    // 2. APPLICATION STATE & HELPERS
     // =========================================================================
-    let courses = loadJson(COURSES_STORAGE_KEY, DEFAULT_COURSES);
-    let slideNotesMap = loadJson(NOTES_STORAGE_KEY, {});
-    let guestModeActive = localStorage.getItem(GUEST_MODE_KEY) === 'true';
-
-    let supabaseClient = null;
-    let supabaseUser = null;
-    let cloudSyncTimer = null;
-
-    let activeCourseId = null;
-    let editingCourseId = null;
-    let draggedCourseId = null;
-    let shelfFilter = 'all';
-    let shelfLayout = 'grid';
-
-    const activeBlobUrls = new Map();
-    const splitState = {
-      openTabs: [],
-      activeTabItemId: null,
-      extractedDocTexts: new Map(),
-      pptxSlidesCache: new Map(),
-      activePptxSlideIndex: 0
-    };
-
-    function getGeminiKeyStorageName() {
-      const uid = supabaseUser?.id || 'local_guest';
-      return `cozy_shelf_gemini_key_${uid}`;
-    }
-
-    const aiChatState = {
-      apiKey: localStorage.getItem('cozy_shelf_gemini_key_local_guest') || '',
-      messages: [
-        {
-          role: 'assistant',
-          text: 'Welcome to your Study Companion! Add your own Gemini API key (top-right key icon) and upload lecture slides to summarize or quiz yourself.'
-        }
-      ],
-      isLoading: false
-    };
-
     function loadJson(key, fallback) {
       try {
         const raw = localStorage.getItem(key);
@@ -635,245 +700,115 @@
       } catch (e) {}
     }
 
-    function persistCoursesAndScheduleCloudSync() {
-      saveJson(COURSES_STORAGE_KEY, courses);
-      if (supabaseClient && supabaseUser) {
-        clearTimeout(cloudSyncTimer);
-        cloudSyncTimer = setTimeout(() => {
-          syncAllCoursesToSupabase(true);
-        }, 700);
-      }
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
-    function initSupabaseClient() {
-      const url = DEFAULT_SUPABASE_URL.trim();
-      const anon = DEFAULT_SUPABASE_ANON_KEY.trim();
-      const dot = document.getElementById('landing-cloud-dot');
-      const hint = document.getElementById('landing-supabase-hint');
+    let courses = loadJson(COURSES_STORAGE_KEY, DEFAULT_COURSES);
+    let slideNotesMap = loadJson(NOTES_STORAGE_KEY, {});
+    let guestModeActive = localStorage.getItem(GUEST_MODE_KEY) === 'true';
 
-      if (!url || !anon || typeof window.supabase === 'undefined') {
-        supabaseClient = null;
-        supabaseUser = null;
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-cozy-ochre';
-        if (hint) hint.textContent = 'Sign in or register a new student account';
-        updateAccountStatusUI();
-        return;
-      }
+    let supabaseClient = null;
+    let supabaseUser = null;
+    let cloudSyncTimer = null;
 
-      try {
-        supabaseClient = window.supabase.createClient(url, anon);
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-cozy-sage';
-        if (hint) hint.textContent = 'Sign in or register a new student account';
+    let activeCourseId = null;
+    let editingCourseId = null;
+    let draggedCourseId = null;
+    let shelfFilter = 'all';
+    let shelfLayout = 'grid';
 
-        supabaseClient.auth.onAuthStateChange(async (_event, session) => {
-          supabaseUser = session?.user || null;
-          aiChatState.apiKey = localStorage.getItem(getGeminiKeyStorageName()) || '';
-          updateAccountStatusUI();
+    const activeBlobUrls = new Map();
+    const splitState = {
+      openTabs: [],
+      activeTabItemId: null,
+      extractedDocTexts: new Map(),
+      pptxSlidesCache: new Map(),
+      activePptxSlideIndex: 0,
+      pdfDocCache: new Map(),
+      activePdfPageNum: 1,
+      pdfZoom: 1.25
+    };
 
-          if (supabaseUser) {
-            guestModeActive = false;
-            localStorage.removeItem(GUEST_MODE_KEY);
-            showAuthenticatedAppShell();
-            await loadCoursesFromSupabase();
-          } else if (!guestModeActive) {
-            showLandingAuthGate();
-          }
-        });
-
-        supabaseClient.auth.getSession().then(async ({ data }) => {
-          supabaseUser = data?.session?.user || null;
-          aiChatState.apiKey = localStorage.getItem(getGeminiKeyStorageName()) || '';
-          updateAccountStatusUI();
-          if (supabaseUser) {
-            showAuthenticatedAppShell();
-            await loadCoursesFromSupabase();
-          } else if (guestModeActive) {
-            showAuthenticatedAppShell();
-          } else {
-            showLandingAuthGate();
-          }
-        });
-      } catch (err) {
-        supabaseClient = null;
-        showToast('Invalid Supabase URL or anon key.', 'error');
-      }
-    }
-
-    async function loadCoursesFromSupabase() {
-      if (!supabaseClient || !supabaseUser) return;
-      try {
-        const { data, error } = await supabaseClient
-          .from('user_courses')
-          .select('*')
-          .order('sort_order', { ascending: true });
-
-        if (error) {
-          showToast(`Supabase sync warning: ${error.message}`, 'error');
-          return;
+    const aiChatState = {
+      messages: [
+        {
+          role: 'assistant',
+          text: 'Welcome to your Study Desk! Open any lecture file (PDF, PPTX, DOCX, or TXT) and ask me to summarize key concepts, explain formulas, or quiz you.'
         }
+      ],
+      isLoading: false
+    };
 
-        if (data && data.length > 0) {
-          const existingLocalMap = new Map(courses.map((c) => [c.id, c]));
-          courses = data.map((row) => {
-            const localMatch = existingLocalMap.get(row.course_key);
-            if (Array.isArray(row.notes)) {
-              for (const n of row.notes) {
-                if (n.fileId) {
-                  if (!slideNotesMap[n.fileId]) slideNotesMap[n.fileId] = [];
-                  if (!slideNotesMap[n.fileId].some((x) => x.id === n.id)) {
-                    slideNotesMap[n.fileId].push(n);
-                  }
-                }
-              }
-            }
-            return {
-              id: row.course_key,
-              title: row.title,
-              subtitle: row.subtitle || '',
-              progress: row.progress ?? 0,
-              theme: row.theme || 'terracotta',
-              starred: Boolean(row.starred),
-              items: localMatch ? localMatch.items : []
-            };
-          });
-          saveJson(COURSES_STORAGE_KEY, courses);
-          saveJson(NOTES_STORAGE_KEY, slideNotesMap);
-        } else {
-          courses = [];
-          saveJson(COURSES_STORAGE_KEY, courses);
-        }
-
-        renderBookshelf();
-        if (activeCourseId) openStudyRoom(activeCourseId);
-      } catch (err) {
-        console.error(err);
-      }
+    function hideToastBanner() {
+      document.getElementById('toast-banner')?.classList.add('hidden');
     }
 
-    async function syncAllCoursesToSupabase(silent = false) {
-      if (!supabaseClient || !supabaseUser) return;
-      try {
-        const payload = courses.map((c, idx) => {
-          const courseNotes = [];
-          for (const item of c.items || []) {
-            const fileNotes = slideNotesMap[item.fileId] || [];
-            for (const fn of fileNotes) {
-              courseNotes.push({ ...fn, fileId: item.fileId, fileName: item.fileName });
-            }
-          }
-          return {
-            user_id: supabaseUser.id,
-            course_key: c.id,
-            title: c.title,
-            subtitle: c.subtitle || '',
-            progress: c.progress ?? 0,
-            theme: c.theme || 'terracotta',
-            starred: Boolean(c.starred),
-            sort_order: idx,
-            notes: courseNotes,
-            updated_at: new Date().toISOString()
-          };
-        });
-
-        if (payload.length === 0) {
-          if (!silent) showToast('Cloud shelf is up to date (0 notebooks).', 'info', 'Synced');
-          return;
-        }
-
-        const { error } = await supabaseClient
-          .from('user_courses')
-          .upsert(payload, { onConflict: 'user_id,course_key' });
-
-        if (error) {
-          if (!silent) showToast(`Sync error: ${error.message}`, 'error');
-        } else if (!silent) {
-          showToast('All notebooks & notes synced to Supabase!', 'success', 'Cloud Synced');
-        }
-      } catch (err) {
-        if (!silent) showToast(`Sync failed: ${err.message}`, 'error');
-      }
-    }
-
-    async function deleteCourseFromSupabase(courseKey) {
-      if (!supabaseClient || !supabaseUser) return;
-      try {
-        await supabaseClient
-          .from('user_courses')
-          .delete()
-          .eq('user_id', supabaseUser.id)
-          .eq('course_key', courseKey);
-      } catch (e) {}
-    }
-
-    // =========================================================================
-    // 3. LANDING AUTH GATE & VIEW NAVIGATION
-    // =========================================================================
-    function showLandingAuthGate() {
-      document.getElementById('landing-auth-gate')?.classList.remove('hidden');
-      document.getElementById('authenticated-app-shell')?.classList.add('hidden');
-      lucide.createIcons();
-    }
-
-    function showAuthenticatedAppShell() {
-      document.getElementById('landing-auth-gate')?.classList.add('hidden');
-      document.getElementById('authenticated-app-shell')?.classList.remove('hidden');
-      navigateToBookshelf();
-      lucide.createIcons();
-    }
-
-    function enterLocalGuestShelf() {
-      guestModeActive = true;
-      localStorage.setItem(GUEST_MODE_KEY, 'true');
-      updateAccountStatusUI();
-      showAuthenticatedAppShell();
-      showToast('Entered as Local Guest (saved in this browser).', 'info', 'Guest Mode');
-    }
-
-    function signOutToLanding() {
-      closeAuthModal();
-      guestModeActive = false;
-      localStorage.removeItem(GUEST_MODE_KEY);
-      if (supabaseClient && supabaseUser) {
-        supabaseClient.auth.signOut().catch(() => {});
-      }
-      supabaseUser = null;
-      aiChatState.apiKey = localStorage.getItem(getGeminiKeyStorageName()) || '';
-      updateAccountStatusUI();
-      showLandingAuthGate();
-      showToast('Signed out cleanly.', 'info', 'Signed Out');
-    }
-
-    function switchLandingTab(tab) {
-      hideLandingAlert();
-      const isSignIn = tab === 'signin';
-      document.getElementById('landing-tab-signin').className = isSignIn
-        ? 'py-2 rounded-xl bg-cozy-terracotta text-white transition'
-        : 'py-2 rounded-xl text-parchment-muted dark:text-cocoa-muted transition';
-      document.getElementById('landing-tab-signup').className = !isSignIn
-        ? 'py-2 rounded-xl bg-cozy-sage text-white transition'
-        : 'py-2 rounded-xl text-parchment-muted dark:text-cocoa-muted transition';
-      document.getElementById('landing-form-signin')?.classList.toggle('hidden', !isSignIn);
-      document.getElementById('landing-form-signup')?.classList.toggle('hidden', isSignIn);
-    }
-
-    function showLandingAlert(type, title, message) {
-      const box = document.getElementById('landing-form-alert');
-      const iconEl = document.getElementById('landing-form-alert-icon');
-      const titleEl = document.getElementById('landing-form-alert-title');
-      const msgEl = document.getElementById('landing-form-alert-msg');
-      if (!box || !titleEl || !msgEl) return;
+    function showToast(msg, type = 'info', customTitle = null) {
+      const el = document.getElementById('toast-banner');
+      const titleEl = document.getElementById('toast-title');
+      const msgEl = document.getElementById('toast-message');
+      const iconWrap = document.getElementById('toast-icon-wrap');
+      const iconEl = document.getElementById('toast-icon');
+      if (!el || !titleEl || !msgEl) return;
 
       const styles = {
-        error: 'rounded-2xl border border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300 p-3.5 text-xs flex items-start gap-2.5',
-        success: 'rounded-2xl border border-cozy-sage/40 bg-cozy-sage/12 text-emerald-800 dark:text-emerald-300 p-3.5 text-xs flex items-start gap-2.5',
-        info: 'rounded-2xl border border-cozy-ochre/40 bg-cozy-ochre/12 text-amber-900 dark:text-amber-200 p-3.5 text-xs flex items-start gap-2.5'
+        error: {
+          title: customTitle || 'Something went wrong',
+          card: 'bg-red-950/95 text-red-50 border-red-500/50',
+          iconBg: 'bg-red-500/20 text-red-300',
+          icon: 'alert-circle'
+        },
+        success: {
+          title: customTitle || 'Success',
+          card: 'bg-emerald-950/95 text-emerald-50 border-emerald-500/50',
+          iconBg: 'bg-emerald-500/20 text-emerald-300',
+          icon: 'check-circle-2'
+        },
+        info: {
+          title: customTitle || 'Study Desk',
+          card: 'bg-parchment-card/95 dark:bg-cocoa-card/95 text-parchment-text dark:text-cocoa-text border-parchment-border dark:border-cocoa-border',
+          iconBg: 'bg-cozy-terracotta/15 text-cozy-terracotta',
+          icon: 'info'
+        }
       };
-      const icons = { error: 'alert-circle', success: 'check-circle-2', info: 'mail-check' };
 
-      box.className = styles[type] || styles.error;
-      if (iconEl) iconEl.setAttribute('data-lucide', icons[type] || 'alert-circle');
+      const cfg = styles[type] || styles.info;
+      el.className = `fixed top-5 right-5 z-50 w-full max-w-sm rounded-2xl border px-4 py-3.5 shadow-2xl backdrop-blur-md flex items-start gap-3 transition-all ${cfg.card}`;
+      if (iconWrap) iconWrap.className = `w-7 h-7 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${cfg.iconBg}`;
+      if (iconEl) iconEl.setAttribute('data-lucide', cfg.icon);
+      titleEl.textContent = cfg.title;
+      msgEl.textContent = msg;
+
+      el.classList.remove('hidden');
+      lucide.createIcons({ nodes: [el] });
+
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), type === 'error' ? 5500 : 3500);
+    }
+
+    function showLandingAlert(title, msg, type = 'error') {
+      const box = document.getElementById('landing-form-alert');
+      const titleEl = document.getElementById('landing-form-alert-title');
+      const msgEl = document.getElementById('landing-form-alert-msg');
+      const iconEl = document.getElementById('landing-form-alert-icon');
+      if (!box || !titleEl || !msgEl) return;
+
+      if (type === 'success') {
+        box.className = 'rounded-2xl border border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-200 p-3.5 text-xs flex items-start gap-2.5 transition-all';
+        if (iconEl) iconEl.setAttribute('data-lucide', 'check-circle-2');
+      } else {
+        box.className = 'rounded-2xl border border-red-500/45 bg-red-500/12 text-red-700 dark:text-red-200 p-3.5 text-xs flex items-start gap-2.5 transition-all';
+        if (iconEl) iconEl.setAttribute('data-lucide', 'alert-circle');
+      }
+
       titleEl.textContent = title;
-      msgEl.textContent = message;
+      msgEl.textContent = msg;
       box.classList.remove('hidden');
       lucide.createIcons({ nodes: [box] });
     }
@@ -883,41 +818,146 @@
     }
 
     function formatFriendlyAuthError(rawMsg) {
-      const msg = String(rawMsg || 'Something went wrong. Please try again.');
-      const lower = msg.toLowerCase();
-      if (lower.includes('invalid login credentials')) {
-        return 'Incorrect email or password. Double-check your spelling or switch to "Create Account".';
+      const m = String(rawMsg || '');
+      if (/invalid login credentials/i.test(m)) {
+        return {
+          title: 'Incorrect email or password',
+          msg: 'Please double-check your email and password, or click "Create Account" if you are new.'
+        };
       }
-      if (lower.includes('email not confirmed')) {
-        return 'Please confirm your email address using the link sent to your inbox before signing in.';
+      if (/email not confirmed/i.test(m)) {
+        return {
+          title: 'Email confirmation required',
+          msg: 'Please check your inbox (and spam folder) for your confirmation link before signing in.'
+        };
       }
-      if (lower.includes('user already registered')) {
-        return 'An account with this email already exists. Switch to "Sign In" to open your shelf.';
+      if (/user already registered/i.test(m)) {
+        return {
+          title: 'Account already exists',
+          msg: 'That email is already registered. Switch to the Sign In tab to log into your Study Desk.'
+        };
       }
-      if (lower.includes('password should be at least')) {
-        return 'Your password must be at least 6 characters long.';
+      if (/invalid api key/i.test(m)) {
+        return {
+          title: 'Connection key rejected',
+          msg: 'Supabase rejected the API key. Verify your project URL and publishable key.'
+        };
       }
-      return msg;
+      return {
+        title: 'Authentication error',
+        msg: m || 'Unable to complete the request right now. Please try again.'
+      };
+    }
+
+    function getUserDisplayName() {
+      if (supabaseUser) {
+        return (
+          supabaseUser.user_metadata?.display_name ||
+          supabaseUser.email?.split('@')[0] ||
+          'Student'
+        );
+      }
+      return 'Guest';
+    }
+
+    function recalculateCourseProgress(course) {
+      if (!course) return 0;
+      const items = course.items || [];
+      if (items.length === 0) {
+        course.progress = 0;
+        return 0;
+      }
+      const studiedCount = items.filter((it) => Boolean(it.studied)).length;
+      course.progress = Math.round((studiedCount / items.length) * 100);
+      return course.progress;
+    }
+
+    // =========================================================================
+    // 3. SUPABASE AUTH, CLOUD DATABASE & CLOUD FILE STORAGE
+    // =========================================================================
+    function initSupabaseClient() {
+      if (!window.supabase) return false;
+      try {
+        supabaseClient = window.supabase.createClient(DEFAULT_SUPABASE_URL, DEFAULT_SUPABASE_ANON_KEY);
+        supabaseClient.auth.onAuthStateChange((event, session) => {
+          supabaseUser = session?.user || null;
+          if (event === 'PASSWORD_RECOVERY') {
+            showAuthenticatedAppShell();
+            document.getElementById('reset-password-modal')?.classList.remove('hidden');
+            lucide.createIcons();
+          }
+          updateAccountStatusUI();
+        });
+        return true;
+      } catch (err) {
+        console.warn('Supabase init error:', err);
+        return false;
+      }
+    }
+
+    function showLandingAuthGate() {
+      document.getElementById('landing-auth-gate')?.classList.remove('hidden');
+      document.getElementById('authenticated-app-shell')?.classList.add('hidden');
+      hideLandingAlert();
+      updateAccountStatusUI();
+      lucide.createIcons();
+    }
+
+    function showAuthenticatedAppShell() {
+      document.getElementById('landing-auth-gate')?.classList.add('hidden');
+      document.getElementById('authenticated-app-shell')?.classList.remove('hidden');
+      const shelfSearch = document.getElementById('shelf-search-input');
+      if (shelfSearch) shelfSearch.value = '';
+      updateAccountStatusUI();
+      navigateToBookshelf();
+      lucide.createIcons();
+    }
+
+    function switchLandingTab(tab) {
+      hideLandingAlert();
+      const signinBtn = document.getElementById('landing-tab-signin');
+      const signupBtn = document.getElementById('landing-tab-signup');
+      if (signinBtn) {
+        signinBtn.className =
+          tab === 'signin'
+            ? 'py-2 rounded-xl bg-cozy-terracotta text-white transition'
+            : 'py-2 rounded-xl text-parchment-muted dark:text-cocoa-muted transition';
+      }
+      if (signupBtn) {
+        signupBtn.className =
+          tab === 'signup'
+            ? 'py-2 rounded-xl bg-cozy-sage text-white transition'
+            : 'py-2 rounded-xl text-parchment-muted dark:text-cocoa-muted transition';
+      }
+      document.getElementById('landing-form-signin')?.classList.toggle('hidden', tab !== 'signin');
+      document.getElementById('landing-form-signup')?.classList.toggle('hidden', tab !== 'signup');
     }
 
     async function handleLandingSignIn(e) {
       e.preventDefault();
       hideLandingAlert();
       if (!supabaseClient) {
-        showLandingAlert('info', 'Offline Mode', 'Cloud connection unavailable. You can continue as Local Guest.');
+        showLandingAlert('Connection unavailable', 'Cloud authentication is not initialized yet.');
         return;
       }
+      const btn = document.getElementById('landing-signin-btn');
       const email = document.getElementById('landing-signin-email').value.trim();
       const password = document.getElementById('landing-signin-password').value;
-      const btn = document.getElementById('landing-signin-btn');
+
       btn.disabled = true;
       btn.textContent = 'Signing in...';
       try {
-        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        showToast('Welcome back to your Study Desk!', 'success', 'Signed In');
+        supabaseUser = data.user;
+        guestModeActive = false;
+        localStorage.removeItem(GUEST_MODE_KEY);
+        await pullCoursesFromSupabase();
+        showAuthenticatedAppShell();
+        showToast(`Welcome back, ${getUserDisplayName()}!`, 'success', 'Signed In');
       } catch (err) {
-        showLandingAlert('error', 'Sign In Failed', formatFriendlyAuthError(err.message));
+        const friendly = formatFriendlyAuthError(err.message);
+        showLandingAlert(friendly.title, friendly.msg, 'error');
       } finally {
         btn.disabled = false;
         btn.textContent = 'Sign In to Study Desk';
@@ -928,100 +968,272 @@
       e.preventDefault();
       hideLandingAlert();
       if (!supabaseClient) {
-        showLandingAlert('info', 'Offline Mode', 'Cloud connection unavailable. You can continue as Local Guest.');
+        showLandingAlert('Connection unavailable', 'Cloud authentication is not initialized yet.');
         return;
       }
-      const displayName = document.getElementById('landing-signup-name').value.trim();
+      const btn = document.getElementById('landing-signup-btn');
+      const name = document.getElementById('landing-signup-name').value.trim();
       const email = document.getElementById('landing-signup-email').value.trim();
       const password = document.getElementById('landing-signup-password').value;
-      const btn = document.getElementById('landing-signup-btn');
+
       btn.disabled = true;
-      btn.textContent = 'Creating shelf...';
+      btn.textContent = 'Creating desk...';
       try {
         const { data, error } = await supabaseClient.auth.signUp({
           email,
           password,
-          options: { data: { display_name: displayName } }
+          options: { data: { display_name: name } }
         });
         if (error) throw error;
-        if (data?.session) {
-          showToast(`Welcome, ${displayName || email}! Your blank Study Desk is ready.`, 'success', 'Account Created');
+
+        if (data.session && data.user) {
+          supabaseUser = data.user;
+          guestModeActive = false;
+          localStorage.removeItem(GUEST_MODE_KEY);
+          courses = [];
+          slideNotesMap = {};
+          saveJson(COURSES_STORAGE_KEY, courses);
+          saveJson(NOTES_STORAGE_KEY, slideNotesMap);
+          showAuthenticatedAppShell();
+          showToast(`Welcome to your new Study Desk, ${name}!`, 'success', 'Account Created');
         } else {
-          switchLandingTab('signin');
           showLandingAlert(
-            'success',
-            'Check Your Email',
-            `We sent a confirmation link to ${email}. Click it to verify your account, then sign in here.`
+            'Check your email to confirm',
+            'We sent a verification link to your inbox. Click it, then sign in right here.',
+            'success'
           );
+          switchLandingTab('signin');
         }
       } catch (err) {
-        showLandingAlert('error', 'Could Not Create Account', formatFriendlyAuthError(err.message));
+        const friendly = formatFriendlyAuthError(err.message);
+        showLandingAlert(friendly.title, friendly.msg, 'error');
       } finally {
         btn.disabled = false;
         btn.textContent = 'Create Blank Study Desk';
       }
     }
 
-    function escapeHTML(str) {
-      return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    function showToast(msg, type = 'auto', customTitle = '') {
-      const el = document.getElementById('toast-banner');
-      const iconWrap = document.getElementById('toast-icon-wrap');
-      const iconEl = document.getElementById('toast-icon');
-      const titleEl = document.getElementById('toast-title');
-      const msgEl = document.getElementById('toast-message');
-      if (!el || !msgEl) return;
-
-      const lower = String(msg || '').toLowerCase();
-      let resolvedType = type;
-      if (resolvedType === 'auto') {
-        if (lower.includes('error') || lower.includes('invalid') || lower.includes('failed') || lower.includes('warning') || lower.includes('please ')) {
-          resolvedType = 'error';
-        } else if (lower.includes('saved') || lower.includes('synced') || lower.includes('welcome') || lower.includes('created') || lower.includes('added')) {
-          resolvedType = 'success';
-        } else {
-          resolvedType = 'info';
-        }
+    async function handleForgotPassword() {
+      hideLandingAlert();
+      if (!supabaseClient) return;
+      const email = (document.getElementById('landing-signin-email')?.value || '').trim();
+      if (!email) {
+        showLandingAlert(
+          'Enter your email first',
+          'Type your account email in the Email box above, then click "Forgot password?" to receive a reset link.',
+          'error'
+        );
+        document.getElementById('landing-signin-email')?.focus();
+        return;
       }
 
-      const cardClasses = {
-        error: 'fixed top-5 right-5 z-50 w-full max-w-sm rounded-2xl border border-red-500/40 bg-parchment-card/95 dark:bg-cocoa-card/95 text-parchment-text dark:text-cocoa-text px-4 py-3.5 shadow-2xl backdrop-blur-md flex items-start gap-3',
-        success: 'fixed top-5 right-5 z-50 w-full max-w-sm rounded-2xl border border-cozy-sage/45 bg-parchment-card/95 dark:bg-cocoa-card/95 text-parchment-text dark:text-cocoa-text px-4 py-3.5 shadow-2xl backdrop-blur-md flex items-start gap-3',
-        info: 'fixed top-5 right-5 z-50 w-full max-w-sm rounded-2xl border border-cozy-ochre/45 bg-parchment-card/95 dark:bg-cocoa-card/95 text-parchment-text dark:text-cocoa-text px-4 py-3.5 shadow-2xl backdrop-blur-md flex items-start gap-3'
-      };
-      const iconWrapClasses = {
-        error: 'w-7 h-7 rounded-xl bg-red-500/15 text-red-500 flex items-center justify-center shrink-0 mt-0.5',
-        success: 'w-7 h-7 rounded-xl bg-cozy-sage/15 text-cozy-sage flex items-center justify-center shrink-0 mt-0.5',
-        info: 'w-7 h-7 rounded-xl bg-cozy-ochre/15 text-cozy-ochre flex items-center justify-center shrink-0 mt-0.5'
-      };
-      const iconNames = { error: 'alert-triangle', success: 'check-circle-2', info: 'info' };
-      const defaultTitles = { error: 'Action Required', success: 'Saved', info: 'Study Desk' };
-
-      el.className = cardClasses[resolvedType] || cardClasses.info;
-      if (iconWrap) iconWrap.className = iconWrapClasses[resolvedType] || iconWrapClasses.info;
-      if (iconEl) iconEl.setAttribute('data-lucide', iconNames[resolvedType] || 'info');
-      if (titleEl) titleEl.textContent = customTitle || defaultTitles[resolvedType] || 'Study Desk';
-      msgEl.textContent = msg;
-
-      el.classList.remove('hidden');
-      lucide.createIcons({ nodes: [el] });
-      clearTimeout(el._timer);
-      el._timer = setTimeout(() => el.classList.add('hidden'), resolvedType === 'error' ? 5000 : 3400);
+      try {
+        const redirectTo = window.location.origin + window.location.pathname;
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo });
+        if (error) throw error;
+        showLandingAlert(
+          'Password reset link sent',
+          `Check ${email} (including spam) for a password recovery link.`,
+          'success'
+        );
+      } catch (err) {
+        showLandingAlert('Could not send reset email', err.message, 'error');
+      }
     }
 
-    function hideToastBanner() {
-      document.getElementById('toast-banner')?.classList.add('hidden');
+    function closeResetPasswordModal() {
+      document.getElementById('reset-password-modal')?.classList.add('hidden');
+    }
+
+    async function handleCompletePasswordReset(e) {
+      e.preventDefault();
+      if (!supabaseClient) return;
+      const btn = document.getElementById('save-new-password-btn');
+      const newPassword = document.getElementById('new-reset-password-input').value;
+
+      btn.disabled = true;
+      btn.textContent = 'Updating...';
+      try {
+        const { error } = await supabaseClient.auth.updateUser({ password: newPassword });
+        if (error) throw error;
+        closeResetPasswordModal();
+        showToast('Your Study Desk password has been updated.', 'success', 'Password Updated');
+      } catch (err) {
+        showToast(err.message, 'error', 'Update Failed');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Update Password';
+      }
+    }
+
+    function enterLocalGuestShelf() {
+      guestModeActive = true;
+      localStorage.setItem(GUEST_MODE_KEY, 'true');
+      showAuthenticatedAppShell();
+      showToast('Opened Local Guest Study Desk (saved in this browser).', 'info', 'Guest Mode');
+    }
+
+    async function signOutToLanding() {
+      if (supabaseClient && supabaseUser) {
+        await supabaseClient.auth.signOut();
+      }
+      supabaseUser = null;
+      guestModeActive = false;
+      localStorage.removeItem(GUEST_MODE_KEY);
+      courses = [];
+      slideNotesMap = {};
+      saveJson(COURSES_STORAGE_KEY, courses);
+      saveJson(NOTES_STORAGE_KEY, slideNotesMap);
+      closeAuthModal();
+      showLandingAuthGate();
+      showToast('Signed out. Your desk is locked.', 'info', 'Signed Out');
+    }
+
+    function openAuthModal() {
+      updateAccountStatusUI();
+      document.getElementById('auth-modal')?.classList.remove('hidden');
+    }
+
+    function closeAuthModal() {
+      document.getElementById('auth-modal')?.classList.add('hidden');
+    }
+
+    function updateAccountStatusUI() {
+      const label = document.getElementById('account-btn-label');
+      const dot = document.getElementById('cloud-sync-dot');
+      const sessionEmail = document.getElementById('active-session-email');
+      const syncBtn = document.getElementById('manual-sync-btn');
+
+      if (supabaseUser) {
+        const name = getUserDisplayName();
+        if (label) label.textContent = name;
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-cozy-sage';
+        if (sessionEmail) sessionEmail.textContent = `${name} (${supabaseUser.email})`;
+        if (syncBtn) syncBtn.classList.remove('hidden');
+      } else {
+        if (label) label.textContent = 'Guest';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-cozy-ochre';
+        if (sessionEmail) sessionEmail.textContent = 'Local Guest (Browser Only)';
+        if (syncBtn) syncBtn.classList.add('hidden');
+      }
+    }
+
+    function persistCoursesAndScheduleCloudSync() {
+      saveJson(COURSES_STORAGE_KEY, courses);
+      saveJson(NOTES_STORAGE_KEY, slideNotesMap);
+      if (!supabaseClient || !supabaseUser) return;
+      clearTimeout(cloudSyncTimer);
+      cloudSyncTimer = setTimeout(() => {
+        syncAllCoursesToSupabase(true);
+      }, 900);
+    }
+
+    async function pullCoursesFromSupabase() {
+      if (!supabaseClient || !supabaseUser) return;
+      try {
+        const { data, error } = await supabaseClient
+          .from('user_courses')
+          .select('*')
+          .eq('user_id', supabaseUser.id)
+          .order('sort_order', { ascending: true });
+
+        if (error) {
+          console.warn('Supabase pull warning:', error.message);
+          return;
+        }
+
+        if (Array.isArray(data) && data.length > 0) {
+          courses = data.map((row) => {
+            const c = {
+              id: row.course_id,
+              title: row.title,
+              subtitle: row.subtitle || '',
+              progress: row.progress || 0,
+              theme: row.theme || 'terracotta',
+              starred: Boolean(row.starred),
+              items: Array.isArray(row.items) ? row.items : []
+            };
+            recalculateCourseProgress(c);
+            return c;
+          });
+          saveJson(COURSES_STORAGE_KEY, courses);
+        } else {
+          courses = [];
+          saveJson(COURSES_STORAGE_KEY, courses);
+        }
+
+        if (!document.getElementById('bookshelf-view')?.classList.contains('hidden')) {
+          renderBookshelf();
+        }
+      } catch (err) {
+        console.warn('Pull courses exception:', err);
+      }
+    }
+
+    async function syncAllCoursesToSupabase(silent = false) {
+      if (!supabaseClient || !supabaseUser) return;
+      try {
+        const payload = courses.map((c, idx) => ({
+          user_id: supabaseUser.id,
+          course_id: c.id,
+          title: c.title,
+          subtitle: c.subtitle || '',
+          progress: recalculateCourseProgress(c),
+          theme: c.theme || 'terracotta',
+          starred: Boolean(c.starred),
+          items: Array.isArray(c.items) ? c.items : [],
+          sort_order: idx,
+          updated_at: new Date().toISOString()
+        }));
+
+        if (payload.length > 0) {
+          const { error } = await supabaseClient
+            .from('user_courses')
+            .upsert(payload, { onConflict: 'user_id,course_id' });
+          if (error) throw error;
+        }
+        if (!silent) showToast('Notebooks & files synced to your cloud account!', 'success', 'Cloud Synced');
+      } catch (err) {
+        if (!silent) showToast(`Sync failed: ${err.message}`, 'error', 'Sync Error');
+      }
+    }
+
+    async function uploadFileToSupabaseStorage(fileId, file) {
+      if (!supabaseClient || !supabaseUser) return null;
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const storagePath = `${supabaseUser.id}/${fileId}_${safeName}`;
+      const { error } = await supabaseClient.storage
+        .from(STORAGE_BUCKET)
+        .upload(storagePath, file, {
+          contentType: file.type || 'application/octet-stream',
+          upsert: true
+        });
+      if (error) {
+        console.warn('Cloud file upload warning:', error.message);
+        return null;
+      }
+      return storagePath;
+    }
+
+    async function downloadFileFromSupabaseStorage(storagePath) {
+      if (!supabaseClient || !supabaseUser || !storagePath) return null;
+      const { data, error } = await supabaseClient.storage
+        .from(STORAGE_BUCKET)
+        .download(storagePath);
+      if (error || !data) {
+        console.warn('Cloud file download warning:', error?.message);
+        return null;
+      }
+      return data;
+    }
+
+    async function deleteFileFromSupabaseStorage(storagePath) {
+      if (!supabaseClient || !supabaseUser || !storagePath) return;
+      await supabaseClient.storage.from(STORAGE_BUCKET).remove([storagePath]);
     }
 
     // =========================================================================
-    // 4. INDEXEDDB LOCAL FILE STORAGE (FOR PDF / PPTX / DOCX)
+    // 4. INDEXEDDB LOCAL CACHE
     // =========================================================================
     function openFilesDB() {
       return new Promise((resolve, reject) => {
@@ -1075,32 +1287,70 @@
     }
 
     // =========================================================================
-    // 5. COZY BOOKSHELF & NOTEBOOK CUSTOMIZATION
+    // 5. BOOKSHELF VIEW (BLANK CANVAS + FULL GUI REORDERING)
     // =========================================================================
-    function updateGreetingBanner() {
-      const isCocoa = document.documentElement.classList.contains('dark');
-      const vibeEl = document.getElementById('shelf-vibe-pill');
-      const titleEl = document.getElementById('shelf-greeting-title');
-      const statsEl = document.getElementById('shelf-stats-text');
+    function navigateToBookshelf() {
+      activeCourseId = null;
+      document.getElementById('bookshelf-view').classList.remove('hidden');
+      document.getElementById('study-room-view').classList.add('hidden');
+      document.getElementById('back-to-shelf-btn').classList.add('hidden');
+      document.getElementById('header-upload-btn').classList.add('hidden');
+      document.getElementById('header-ai-btn').classList.add('hidden');
+      document.getElementById('header-tools-btn').classList.add('hidden');
+      document.getElementById('header-new-course-btn').classList.remove('hidden');
+      document.getElementById('header-main-title').textContent = 'Study Desk';
+      document.getElementById('header-subtitle').textContent = 'Personal Notebook Desk & Study Room';
+      renderBookshelf();
+    }
 
-      if (vibeEl) vibeEl.textContent = isCocoa ? 'Evening Cocoa Desk' : 'Warm Parchment Desk';
-      const displayName = supabaseUser?.user_metadata?.display_name || supabaseUser?.email?.split('@')[0] || '';
-      if (titleEl) {
-        titleEl.textContent = displayName ? `${displayName}'s Study Desk` : 'Your Study Desk';
+    function openStudyRoom(courseId) {
+      const course = courses.find((c) => c.id === courseId);
+      if (!course) return;
+      activeCourseId = course.id;
+
+      document.getElementById('bookshelf-view').classList.add('hidden');
+      document.getElementById('study-room-view').classList.remove('hidden');
+      document.getElementById('back-to-shelf-btn').classList.remove('hidden');
+      document.getElementById('header-upload-btn').classList.remove('hidden');
+      document.getElementById('header-ai-btn').classList.remove('hidden');
+      document.getElementById('header-tools-btn').classList.remove('hidden');
+      document.getElementById('header-new-course-btn').classList.add('hidden');
+      document.getElementById('header-main-title').textContent = course.title;
+      document.getElementById('header-subtitle').textContent = `${recalculateCourseProgress(course)}% studied`;
+
+      const switcher = document.getElementById('workspace-course-switcher');
+      switcher.innerHTML = courses
+        .map((c) => `<option value="${escapeHTML(c.id)}" ${c.id === course.id ? 'selected' : ''}>${escapeHTML(c.title)}</option>`)
+        .join('');
+
+      splitState.openTabs = course.items.map((item) => ({
+        itemId: item.id,
+        courseId: course.id,
+        title: item.title,
+        fileId: item.fileId,
+        fileName: item.fileName,
+        mimeType: item.mimeType,
+        storagePath: item.storagePath || null
+      }));
+      splitState.activeTabItemId = splitState.openTabs[0]?.itemId || null;
+
+      if (splitState.activeTabItemId && course.items[0] && !course.items[0].studied) {
+        course.items[0].studied = true;
+        recalculateCourseProgress(course);
+        persistCoursesAndScheduleCloudSync();
       }
 
-      const totalFiles = courses.reduce((sum, c) => sum + (c.items?.length || 0), 0);
-      const favCount = courses.filter((c) => c.starred).length;
-      if (statsEl) {
-        statsEl.textContent = `${courses.length} ${courses.length === 1 ? 'notebook' : 'notebooks'} • ${totalFiles} study ${totalFiles === 1 ? 'file' : 'files'} • ${favCount} ${favCount === 1 ? 'favorite' : 'favorites'}`;
-      }
+      renderWorkspaceSidebar();
+      renderOpenTabsBar();
+      renderActiveDocument();
+      renderCurrentSlideNotes();
     }
 
     function setShelfFilter(filter) {
       shelfFilter = filter;
       document.querySelectorAll('.shelf-filter-pill').forEach((btn) => {
-        const active = btn.getAttribute('data-shelf-filter') === filter;
-        btn.className = active
+        const isMatch = btn.getAttribute('data-shelf-filter') === filter;
+        btn.className = isMatch
           ? 'shelf-filter-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-cozy-terracotta text-white transition'
           : 'shelf-filter-pill px-3 py-1.5 rounded-full text-xs font-semibold bg-parchment-surface dark:bg-cocoa-surface text-parchment-muted dark:text-cocoa-muted hover:text-parchment-text transition';
       });
@@ -1112,74 +1362,70 @@
       const gridBtn = document.getElementById('layout-btn-grid');
       const listBtn = document.getElementById('layout-btn-list');
       if (gridBtn && listBtn) {
-        gridBtn.className = layout === 'grid'
-          ? 'px-2.5 py-1 rounded-full text-xs font-semibold bg-parchment-card dark:bg-cocoa-card shadow-xs'
-          : 'px-2.5 py-1 rounded-full text-xs font-semibold text-parchment-muted dark:text-cocoa-muted';
-        listBtn.className = layout === 'list'
-          ? 'px-2.5 py-1 rounded-full text-xs font-semibold bg-parchment-card dark:bg-cocoa-card shadow-xs'
-          : 'px-2.5 py-1 rounded-full text-xs font-semibold text-parchment-muted dark:text-cocoa-muted';
+        gridBtn.className =
+          layout === 'grid'
+            ? 'px-2.5 py-1 rounded-full text-xs font-semibold bg-parchment-card dark:bg-cocoa-card shadow-xs'
+            : 'px-2.5 py-1 rounded-full text-xs font-semibold text-parchment-muted dark:text-cocoa-muted';
+        listBtn.className =
+          layout === 'list'
+            ? 'px-2.5 py-1 rounded-full text-xs font-semibold bg-parchment-card dark:bg-cocoa-card shadow-xs'
+            : 'px-2.5 py-1 rounded-full text-xs font-semibold text-parchment-muted dark:text-cocoa-muted';
       }
       renderBookshelf();
     }
 
-    function navigateToBookshelf() {
-      activeCourseId = null;
-      document.getElementById('bookshelf-view')?.classList.remove('hidden');
-      document.getElementById('study-room-view')?.classList.add('hidden');
-      document.getElementById('back-to-shelf-btn')?.classList.add('hidden');
-      document.getElementById('header-upload-btn')?.classList.add('hidden');
-      document.getElementById('header-ai-btn')?.classList.add('hidden');
-      document.getElementById('header-new-course-btn')?.classList.remove('hidden');
-      document.getElementById('header-main-title').textContent = 'Study Desk';
-      document.getElementById('header-subtitle').textContent = 'Personal Notebook Desk & Study Room';
-      renderBookshelf();
-    }
-
     function renderBookshelf() {
-      updateGreetingBanner();
       const grid = document.getElementById('bookshelf-grid');
+      const statsEl = document.getElementById('shelf-stats-text');
+      const greetingEl = document.getElementById('shelf-greeting-title');
       if (!grid) return;
+
+      if (greetingEl) {
+        greetingEl.textContent = supabaseUser ? `${getUserDisplayName()}'s Study Desk` : 'Your Study Desk';
+      }
+
+      courses.forEach((c) => recalculateCourseProgress(c));
+
+      const totalFiles = courses.reduce((acc, c) => acc + c.items.length, 0);
+      const totalFavs = courses.filter((c) => c.starred).length;
+      if (statsEl) {
+        statsEl.textContent = `${courses.length} ${courses.length === 1 ? 'notebook' : 'notebooks'} • ${totalFiles} study ${totalFiles === 1 ? 'file' : 'files'} • ${totalFavs} ${totalFavs === 1 ? 'favorite' : 'favorites'}`;
+      }
 
       const query = (document.getElementById('shelf-search-input')?.value || '').trim().toLowerCase();
       const sortBy = document.getElementById('shelf-sort-select')?.value || 'custom';
 
       let list = [...courses];
-      if (shelfFilter === 'inprogress') list = list.filter((c) => (c.progress || 0) < 100);
-      if (shelfFilter === 'completed') list = list.filter((c) => (c.progress || 0) >= 100);
+      if (shelfFilter === 'inprogress') list = list.filter((c) => c.progress < 100);
+      if (shelfFilter === 'completed') list = list.filter((c) => c.progress >= 100);
       if (shelfFilter === 'starred') list = list.filter((c) => c.starred);
 
       if (query) {
-        list = list.filter(
-          (c) =>
-            c.title.toLowerCase().includes(query) ||
-            (c.subtitle || '').toLowerCase().includes(query)
-        );
+        list = list.filter((c) => c.title.toLowerCase().includes(query));
       }
 
       if (sortBy === 'name') list.sort((a, b) => a.title.localeCompare(b.title));
-      if (sortBy === 'progress') list.sort((a, b) => (b.progress || 0) - (a.progress || 0));
+      if (sortBy === 'progress') list.sort((a, b) => b.progress - a.progress);
 
-      grid.className = shelfLayout === 'list'
-        ? 'grid grid-cols-1 gap-3'
-        : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5';
+      grid.className =
+        shelfLayout === 'list'
+          ? 'grid grid-cols-1 gap-3.5'
+          : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5';
 
       if (list.length === 0) {
         grid.innerHTML = `
-          <div class="col-span-full rounded-3xl border-2 border-dashed border-parchment-border dark:border-cocoa-border bg-parchment-card/60 dark:bg-cocoa-card/60 p-10 text-center space-y-3">
+          <div class="col-span-full p-10 rounded-3xl border border-dashed border-parchment-border dark:border-cocoa-border bg-parchment-card/60 dark:bg-cocoa-card/60 text-center space-y-3">
             <div class="w-12 h-12 rounded-2xl bg-cozy-terracotta/15 text-cozy-terracotta flex items-center justify-center mx-auto">
               <i data-lucide="book-plus" class="w-6 h-6"></i>
             </div>
-            <h3 class="font-serif text-xl font-semibold">${courses.length === 0 ? 'Your Study Desk is Ready' : 'No matching notebooks'}</h3>
-            <p class="text-xs text-parchment-muted dark:text-cocoa-muted max-w-md mx-auto">
-              ${courses.length === 0
-                ? 'Start fresh by creating your first cloth-bound notebook for a course, lab, or exam topic.'
-                : 'Try clearing your search or switching shelf filter pills.'}
+            <h3 class="font-serif text-xl font-semibold">${courses.length === 0 ? 'Your bookshelf is a clean slate' : 'No matching notebooks'}</h3>
+            <p class="text-xs text-parchment-muted dark:text-cocoa-muted max-w-md mx-auto leading-relaxed">
+              ${courses.length === 0 ? 'Create your first subject notebook to start organizing lecture slides, margin notes, and study sessions.' : 'Try clearing your search or switching shelf filter pills.'}
             </p>
-            ${courses.length === 0
-              ? `<button type="button" onclick="openCourseEditorModal(null)" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-cozy-terracotta text-white text-xs font-semibold hover:opacity-95 transition">
-                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Create Your First Notebook
-                 </button>`
-              : ''}
+            <button type="button" onclick="openCourseEditorModal(null)" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-cozy-terracotta text-white text-xs font-semibold hover:opacity-95 transition shadow-xs">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Create First Notebook</span>
+            </button>
           </div>
         `;
         lucide.createIcons({ nodes: [grid] });
@@ -1189,26 +1435,26 @@
       grid.innerHTML = list
         .map((course) => {
           const palette = NOTEBOOK_COVERS[course.theme] || NOTEBOOK_COVERS.terracotta;
-          const fileCount = course.items?.length || 0;
-          const progress = Math.max(0, Math.min(100, course.progress || 0));
+          const fileCount = course.items.length;
 
           if (shelfLayout === 'list') {
             return `
-              <div draggable="true" data-notebook-card="${escapeHTML(course.id)}"
-                   class="group relative flex items-center justify-between gap-4 p-4 rounded-2xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border shadow-book hover:shadow-bookHover transition">
-                <div onclick="openStudyRoom('${escapeHTML(course.id)}')" class="flex items-center gap-3.5 min-w-0 flex-1 cursor-pointer">
-                  <div class="w-4 h-12 rounded-md shrink-0" style="background:${palette.cover}; box-shadow: inset 4px 0 0 ${palette.spine};"></div>
+              <div draggable="true"
+                   data-course-card="${escapeHTML(course.id)}"
+                   class="group relative flex items-center justify-between gap-4 p-4 rounded-2xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border shadow-book hover:shadow-bookHover transition cursor-pointer">
+                <div class="flex items-center gap-3.5 min-w-0 flex-1" onclick="openStudyRoom('${escapeHTML(course.id)}')">
+                  <div class="w-4 h-12 rounded-full shrink-0" style="background:${palette.cover}; border-left: 4px solid ${palette.spine};"></div>
                   <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
                       ${course.starred ? '<span class="text-cozy-ochre text-xs">★</span>' : ''}
                       <h4 class="font-serif text-base font-semibold truncate" dir="auto">${escapeHTML(course.title)}</h4>
                     </div>
-                    <p class="text-xs text-parchment-muted dark:text-cocoa-muted truncate" dir="auto">${escapeHTML(course.subtitle || 'Personal Notebook')}</p>
+                    <p class="text-xs text-parchment-muted dark:text-cocoa-muted truncate">${fileCount} ${fileCount === 1 ? 'file' : 'files'}</p>
                   </div>
                 </div>
                 <div class="flex items-center gap-3 shrink-0">
-                  <span class="text-[11px] font-mono text-parchment-muted dark:text-cocoa-muted">${progress}% • ${fileCount} files</span>
-                  <button type="button" onclick="toggleCourseMenu(event, '${escapeHTML(course.id)}')" class="p-1.5 rounded-full hover:bg-parchment-surface dark:hover:bg-cocoa-surface">
+                  <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold ${palette.badge}">${course.progress}%</span>
+                  <button type="button" onclick="toggleCourseMenu(event, '${escapeHTML(course.id)}')" class="p-1.5 rounded-full hover:bg-parchment-surface dark:hover:bg-cocoa-surface text-parchment-muted dark:text-cocoa-muted">
                     <i data-lucide="more-horizontal" class="w-4 h-4"></i>
                   </button>
                 </div>
@@ -1218,45 +1464,42 @@
           }
 
           return `
-            <div draggable="true" data-notebook-card="${escapeHTML(course.id)}"
+            <div draggable="true"
+                 data-course-card="${escapeHTML(course.id)}"
                  class="group relative flex rounded-3xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border shadow-book hover:shadow-bookHover transition overflow-visible">
-              <!-- Cloth Book Spine -->
-              <div onclick="openStudyRoom('${escapeHTML(course.id)}')" class="w-6 shrink-0 rounded-l-3xl cursor-pointer relative" style="background:${palette.cover}; box-shadow: inset 7px 0 0 ${palette.spine};">
-                ${course.starred ? '<div class="absolute -top-1 left-1.5 w-3 h-5 bg-cozy-ochre rounded-b-sm shadow-xs" title="Favorite"></div>' : ''}
+              <div onclick="openStudyRoom('${escapeHTML(course.id)}')" class="w-5 shrink-0 rounded-l-3xl cursor-pointer relative" style="background:${palette.spine};">
+                <div class="absolute inset-y-4 right-0 w-1 opacity-30 bg-white"></div>
               </div>
 
-              <!-- Notebook Cover Body -->
               <div class="flex-1 p-5 flex flex-col justify-between gap-4 min-w-0">
-                <div onclick="openStudyRoom('${escapeHTML(course.id)}')" class="cursor-pointer space-y-2">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${palette.badge}">
-                      ${fileCount} ${fileCount === 1 ? 'lecture file' : 'lecture files'}
+                <div class="flex items-start justify-between gap-2">
+                  <div onclick="openStudyRoom('${escapeHTML(course.id)}')" class="cursor-pointer space-y-1 min-w-0 flex-1">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${palette.badge}">
+                      <i data-lucide="book-open" class="w-3 h-3"></i>
+                      <span>${fileCount} ${fileCount === 1 ? 'file' : 'files'}</span>
                     </span>
-                    ${course.starred ? '<span class="text-cozy-ochre text-xs">★</span>' : ''}
+                    <h4 class="font-serif text-lg font-semibold leading-snug pt-1 line-clamp-2 group-hover:text-cozy-terracotta transition" dir="auto">
+                      ${escapeHTML(course.title)}
+                    </h4>
                   </div>
-                  <h4 class="font-serif text-lg font-semibold leading-snug line-clamp-2 group-hover:text-cozy-terracotta transition" dir="auto">
-                    ${escapeHTML(course.title)}
-                  </h4>
-                  <p class="text-xs text-parchment-muted dark:text-cocoa-muted line-clamp-1" dir="auto">
-                    ${escapeHTML(course.subtitle || 'Personal Notebook')}
-                  </p>
-                </div>
 
-                <div class="space-y-2 pt-1">
-                  <div class="flex items-center justify-between text-[11px] text-parchment-muted dark:text-cocoa-muted">
-                    <span>Study progress</span>
-                    <span class="font-mono font-semibold">${progress}%</span>
-                  </div>
-                  <div class="h-1.5 w-full rounded-full bg-parchment-surface dark:bg-cocoa-surface overflow-hidden">
-                    <div class="h-full rounded-full transition-all" style="width:${progress}%; background:${palette.cover};"></div>
-                  </div>
-                  <div class="flex items-center justify-between pt-1">
-                    <button type="button" onclick="openStudyRoom('${escapeHTML(course.id)}')" class="text-xs font-semibold text-cozy-terracotta hover:underline">
-                      Open Study Room →
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" onclick="toggleStarCourse('${escapeHTML(course.id)}')" title="Favorite Notebook" class="p-1.5 rounded-full hover:bg-parchment-surface dark:hover:bg-cocoa-surface transition ${course.starred ? 'text-cozy-ochre' : 'text-parchment-muted/50 dark:text-cocoa-muted/50'}">
+                      ★
                     </button>
-                    <button type="button" onclick="toggleCourseMenu(event, '${escapeHTML(course.id)}')" title="Notebook options" class="p-1.5 rounded-full text-parchment-muted dark:text-cocoa-muted hover:bg-parchment-surface dark:hover:bg-cocoa-surface">
+                    <button type="button" onclick="toggleCourseMenu(event, '${escapeHTML(course.id)}')" title="Notebook Options" class="p-1.5 rounded-full text-parchment-muted dark:text-cocoa-muted hover:bg-parchment-surface dark:hover:bg-cocoa-surface transition">
                       <i data-lucide="more-horizontal" class="w-4 h-4"></i>
                     </button>
+                  </div>
+                </div>
+
+                <div onclick="openStudyRoom('${escapeHTML(course.id)}')" class="cursor-pointer space-y-1.5 pt-1">
+                  <div class="flex items-center justify-between text-[11px] text-parchment-muted dark:text-cocoa-muted">
+                    <span>Study progress</span>
+                    <span class="font-semibold text-parchment-text dark:text-cocoa-text">${course.progress}%</span>
+                  </div>
+                  <div class="h-2 w-full rounded-full bg-parchment-surface dark:bg-cocoa-surface overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-300" style="width:${course.progress}%; background:${palette.cover};"></div>
                   </div>
                 </div>
               </div>
@@ -1273,15 +1516,12 @@
 
     function buildCourseMenuHtml(course) {
       return `
-        <div id="course-menu-${escapeHTML(course.id)}" class="course-action-menu hidden absolute right-4 bottom-12 z-40 w-44 rounded-2xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border shadow-xl py-1.5 text-xs">
+        <div id="course-menu-${escapeHTML(course.id)}" class="course-action-menu hidden absolute right-4 top-12 z-40 w-44 rounded-2xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border shadow-xl py-1.5 text-xs">
           <button type="button" onclick="openStudyRoom('${escapeHTML(course.id)}')" class="w-full px-3.5 py-1.5 text-left hover:bg-parchment-surface dark:hover:bg-cocoa-surface flex items-center gap-2">
             <i data-lucide="book-open" class="w-3.5 h-3.5 text-cozy-terracotta"></i> Open Study Room
           </button>
           <button type="button" onclick="openCourseEditorModal('${escapeHTML(course.id)}')" class="w-full px-3.5 py-1.5 text-left hover:bg-parchment-surface dark:hover:bg-cocoa-surface flex items-center gap-2">
-            <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Customize Notebook
-          </button>
-          <button type="button" onclick="toggleStarCourse('${escapeHTML(course.id)}')" class="w-full px-3.5 py-1.5 text-left hover:bg-parchment-surface dark:hover:bg-cocoa-surface flex items-center gap-2">
-            <i data-lucide="star" class="w-3.5 h-3.5 text-cozy-ochre"></i> ${course.starred ? 'Remove Bookmark' : 'Bookmark Favorite'}
+            <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Customize Cover
           </button>
           <button type="button" onclick="moveCourseOrder('${escapeHTML(course.id)}', -1)" class="w-full px-3.5 py-1.5 text-left hover:bg-parchment-surface dark:hover:bg-cocoa-surface flex items-center gap-2">
             <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i> Move Earlier
@@ -1291,10 +1531,47 @@
           </button>
           <div class="my-1 border-t border-parchment-border dark:border-cocoa-border"></div>
           <button type="button" onclick="deleteCourse('${escapeHTML(course.id)}')" class="w-full px-3.5 py-1.5 text-left text-red-500 hover:bg-red-500/10 flex items-center gap-2">
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete Notebook
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Remove Notebook
           </button>
         </div>
       `;
+    }
+
+    function bindNotebookDragEvents() {
+      const cards = document.querySelectorAll('[data-course-card]');
+      cards.forEach((card) => {
+        card.addEventListener('dragstart', () => {
+          draggedCourseId = card.getAttribute('data-course-card');
+          card.classList.add('notebook-dragging');
+        });
+        card.addEventListener('dragend', () => {
+          card.classList.remove('notebook-dragging');
+          document.querySelectorAll('.notebook-dragover').forEach((el) => el.classList.remove('notebook-dragover'));
+        });
+        card.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          card.classList.add('notebook-dragover');
+        });
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('notebook-dragover');
+        });
+        card.addEventListener('drop', (e) => {
+          e.preventDefault();
+          card.classList.remove('notebook-dragover');
+          const targetId = card.getAttribute('data-course-card');
+          if (!draggedCourseId || !targetId || draggedCourseId === targetId) return;
+          const fromIdx = courses.findIndex((c) => c.id === draggedCourseId);
+          const toIdx = courses.findIndex((c) => c.id === targetId);
+          if (fromIdx === -1 || toIdx === -1) return;
+          const [moved] = courses.splice(fromIdx, 1);
+          courses.splice(toIdx, 0, moved);
+          const sortSel = document.getElementById('shelf-sort-select');
+          if (sortSel) sortSel.value = 'custom';
+          persistCoursesAndScheduleCloudSync();
+          renderBookshelf();
+          showToast('Shelf order updated.', 'info', 'Shelf Saved');
+        });
+      });
     }
 
     function toggleCourseMenu(e, courseId) {
@@ -1327,49 +1604,22 @@
     async function deleteCourse(courseId) {
       const idx = courses.findIndex((x) => x.id === courseId);
       if (idx === -1) return;
-      const [removed] = courses.splice(idx, 1);
-      for (const item of removed.items || []) {
+      const c = courses[idx];
+      for (const item of c.items) {
         await deleteFileBlobFromDB(item.fileId);
+        if (item.storagePath) await deleteFileFromSupabaseStorage(item.storagePath);
       }
+      courses.splice(idx, 1);
       persistCoursesAndScheduleCloudSync();
-      await deleteCourseFromSupabase(courseId);
       renderBookshelf();
-      showToast(`Deleted "${removed.title}"`, 'info');
-    }
-
-    function bindNotebookDragEvents() {
-      document.querySelectorAll('[data-notebook-card]').forEach((card) => {
-        card.addEventListener('dragstart', () => {
-          draggedCourseId = card.getAttribute('data-notebook-card');
-          card.classList.add('notebook-dragging');
-        });
-        card.addEventListener('dragend', () => {
-          card.classList.remove('notebook-dragging');
-          document.querySelectorAll('.notebook-dragover').forEach((el) => el.classList.remove('notebook-dragover'));
-        });
-        card.addEventListener('dragover', (e) => {
-          e.preventDefault();
-          card.classList.add('notebook-dragover');
-        });
-        card.addEventListener('dragleave', () => {
-          card.classList.remove('notebook-dragover');
-        });
-        card.addEventListener('drop', (e) => {
-          e.preventDefault();
-          card.classList.remove('notebook-dragover');
-          const targetId = card.getAttribute('data-notebook-card');
-          if (!draggedCourseId || !targetId || draggedCourseId === targetId) return;
-          const fromIdx = courses.findIndex((c) => c.id === draggedCourseId);
-          const toIdx = courses.findIndex((c) => c.id === targetId);
-          if (fromIdx === -1 || toIdx === -1) return;
-          const [moved] = courses.splice(fromIdx, 1);
-          courses.splice(toIdx, 0, moved);
-          document.getElementById('shelf-sort-select').value = 'custom';
-          persistCoursesAndScheduleCloudSync();
-          renderBookshelf();
-          showToast('Shelf order saved', 'success');
-        });
-      });
+      if (supabaseClient && supabaseUser) {
+        await supabaseClient
+          .from('user_courses')
+          .delete()
+          .eq('user_id', supabaseUser.id)
+          .eq('course_id', courseId);
+      }
+      showToast(`Removed "${c.title}"`, 'info', 'Notebook Removed');
     }
 
     function openCourseEditorModal(courseId) {
@@ -1378,23 +1628,17 @@
       const modal = document.getElementById('course-editor-modal');
       const titleEl = document.getElementById('modal-course-title');
       const nameInput = document.getElementById('edit-course-title');
-      const subInput = document.getElementById('edit-course-subtitle');
-      const progInput = document.getElementById('edit-course-progress');
       const themeSelect = document.getElementById('edit-course-theme');
 
       if (courseId) {
         const c = courses.find((x) => x.id === courseId);
         if (!c) return;
-        titleEl.textContent = 'Customize Notebook';
+        titleEl.textContent = 'Customize Course';
         nameInput.value = c.title;
-        subInput.value = c.subtitle || '';
-        progInput.value = c.progress || 0;
         themeSelect.value = c.theme || 'terracotta';
       } else {
-        titleEl.textContent = 'Create New Notebook';
+        titleEl.textContent = 'New Course';
         nameInput.value = '';
-        subInput.value = '';
-        progInput.value = 0;
         themeSelect.value = 'terracotta';
       }
       modal.classList.remove('hidden');
@@ -1407,12 +1651,10 @@
 
     function saveCourseEditorModal() {
       const title = document.getElementById('edit-course-title').value.trim();
-      const subtitle = document.getElementById('edit-course-subtitle').value.trim();
-      const progress = Math.max(0, Math.min(100, parseInt(document.getElementById('edit-course-progress').value || '0', 10) || 0));
       const theme = document.getElementById('edit-course-theme').value;
 
       if (!title) {
-        showToast('Please enter a notebook title.', 'error');
+        showToast('Please enter a course name.', 'error', 'Missing Course Name');
         return;
       }
 
@@ -1420,20 +1662,18 @@
         const c = courses.find((x) => x.id === editingCourseId);
         if (c) {
           c.title = title;
-          c.subtitle = subtitle;
-          c.progress = progress;
           c.theme = theme;
           if (activeCourseId === c.id) {
             document.getElementById('header-main-title').textContent = c.title;
-            document.getElementById('header-subtitle').textContent = c.subtitle || 'Study Room';
+            document.getElementById('header-subtitle').textContent = `${recalculateCourseProgress(c)}% studied`;
           }
         }
       } else {
         courses.push({
           id: 'nb-' + Date.now(),
           title,
-          subtitle,
-          progress,
+          subtitle: '',
+          progress: 0,
           theme,
           starred: false,
           items: []
@@ -1444,51 +1684,14 @@
       closeCourseEditorModal();
       renderBookshelf();
       if (activeCourseId) openStudyRoom(activeCourseId);
-      showToast(editingCourseId ? 'Notebook updated!' : 'New notebook added to your shelf!', 'success');
+      showToast(editingCourseId ? 'Course updated!' : 'New course created!', 'success', 'Saved');
     }
 
     // =========================================================================
-    // 6. STUDY ROOM: FILES, TABS, VIEWER & MARGIN NOTES
+    // 6. STUDY ROOM: FILES, OPERA-SAFE PDF.JS VIEWER & MARGIN NOTES
     // =========================================================================
     function getActiveCourse() {
       return courses.find((c) => c.id === activeCourseId) || null;
-    }
-
-    function openStudyRoom(courseId) {
-      const course = courses.find((c) => c.id === courseId);
-      if (!course) return;
-      activeCourseId = course.id;
-
-      document.getElementById('bookshelf-view')?.classList.add('hidden');
-      document.getElementById('study-room-view')?.classList.remove('hidden');
-      document.getElementById('back-to-shelf-btn')?.classList.remove('hidden');
-      document.getElementById('header-upload-btn')?.classList.remove('hidden');
-      document.getElementById('header-ai-btn')?.classList.remove('hidden');
-      document.getElementById('header-new-course-btn')?.classList.add('hidden');
-      document.getElementById('header-main-title').textContent = course.title;
-      document.getElementById('header-subtitle').textContent = course.subtitle || 'Study Room';
-
-      const switcher = document.getElementById('workspace-course-switcher');
-      if (switcher) {
-        switcher.innerHTML = courses
-          .map((c) => `<option value="${escapeHTML(c.id)}" ${c.id === course.id ? 'selected' : ''}>${escapeHTML(c.title)}</option>`)
-          .join('');
-      }
-
-      splitState.openTabs = (course.items || []).map((item) => ({
-        itemId: item.id,
-        courseId: course.id,
-        title: item.title,
-        fileId: item.fileId,
-        fileName: item.fileName,
-        mimeType: item.mimeType
-      }));
-      splitState.activeTabItemId = splitState.openTabs[0]?.itemId || null;
-
-      renderWorkspaceSidebar();
-      renderOpenTabsBar();
-      renderActiveDocument();
-      renderCurrentSlideNotes();
     }
 
     function renderWorkspaceSidebar() {
@@ -1497,7 +1700,7 @@
       if (!container || !course) return;
 
       const query = (document.getElementById('sidebar-search-input')?.value || '').trim().toLowerCase();
-      const items = (course.items || []).filter(
+      const items = course.items.filter(
         (i) => !query || i.title.toLowerCase().includes(query) || i.fileName.toLowerCase().includes(query)
       );
 
@@ -1505,7 +1708,7 @@
         container.innerHTML = `
           <div class="p-4 rounded-2xl border border-dashed border-parchment-border dark:border-cocoa-border text-center text-xs text-parchment-muted dark:text-cocoa-muted space-y-1">
             <p class="font-semibold">No lecture files yet</p>
-            <p class="text-[11px]">Click <strong>Add Lecture Files</strong> or drop PDF, PPTX, DOCX, or TXT files onto your desk.</p>
+            <p class="text-[11px]">Click <strong>Add Lecture Files</strong> or drop PDF, PPTX, DOCX, or TXT files onto the desk.</p>
           </div>
         `;
         return;
@@ -1519,13 +1722,14 @@
             <div data-open-item="${escapeHTML(item.id)}" class="flex items-center justify-between gap-2 p-2.5 rounded-2xl border transition cursor-pointer ${
               isActive
                 ? 'bg-parchment-card dark:bg-cocoa-card border-cozy-terracotta shadow-xs'
-                : 'bg-parchment-card/70 dark:bg-cocoa-card/60 border-parchment-border dark:border-cocoa-border hover:border-cozy-terracotta/60'
+                : 'bg-parchment-card/70 dark:bg-cocoa-card/60 border-parchment-border dark:border-cocoa-border hover:border-cozy-terracotta/50'
             }">
               <div class="min-w-0 flex-1">
                 <p class="text-xs font-semibold truncate ${isActive ? 'text-cozy-terracotta' : ''}">${escapeHTML(item.title)}</p>
                 <p class="text-[10px] text-parchment-muted dark:text-cocoa-muted truncate mt-0.5">${escapeHTML(item.fileName)}</p>
               </div>
               <div class="flex items-center gap-1 shrink-0">
+                ${item.storagePath ? '<i data-lucide="cloud-check" class="w-3 h-3 text-cozy-sage" title="Synced to cloud"></i>' : ''}
                 <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-parchment-surface dark:bg-cocoa-surface text-parchment-muted dark:text-cocoa-muted">${escapeHTML(ext)}</span>
                 <button type="button" data-delete-item="${escapeHTML(item.id)}" title="Remove file" class="p-1 rounded-lg hover:bg-red-500/15 text-parchment-muted hover:text-red-500">
                   <i data-lucide="trash-2" class="w-3.5 h-3.5 pointer-events-none"></i>
@@ -1545,6 +1749,8 @@
       if (!course || !files.length) return;
 
       let lastItemId = null;
+      let cloudUploadedCount = 0;
+
       for (const file of files) {
         const fileId = 'file-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
         const itemId = 'item-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
@@ -1552,21 +1758,36 @@
         await saveFileBlobToDB(fileId, file);
         activeBlobUrls.set(fileId, URL.createObjectURL(file));
 
+        let storagePath = null;
+        if (supabaseClient && supabaseUser) {
+          storagePath = await uploadFileToSupabaseStorage(fileId, file);
+          if (storagePath) cloudUploadedCount++;
+        }
+
         course.items.push({
           id: itemId,
           courseId: course.id,
           title: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '),
           fileId,
           fileName: file.name,
-          mimeType: file.type || 'application/octet-stream'
+          mimeType: file.type || 'application/octet-stream',
+          storagePath,
+          studied: false
         });
         lastItemId = itemId;
       }
 
+      recalculateCourseProgress(course);
+      document.getElementById('header-subtitle').textContent = `${course.progress}% studied`;
       persistCoursesAndScheduleCloudSync();
       renderWorkspaceSidebar();
       if (lastItemId) openStudyItem(lastItemId);
-      showToast(`Added ${files.length} ${files.length === 1 ? 'file' : 'files'} to notebook`, 'success');
+
+      if (supabaseUser && cloudUploadedCount > 0) {
+        showToast(`Added ${files.length} file(s) and backed up to your cloud storage!`, 'success', 'Files Synced');
+      } else {
+        showToast(`Added ${files.length} ${files.length === 1 ? 'file' : 'files'} to course`, 'success', 'Files Added');
+      }
     }
 
     async function deleteStudyItem(itemId) {
@@ -1580,10 +1801,18 @@
         URL.revokeObjectURL(activeBlobUrls.get(removed.fileId));
         activeBlobUrls.delete(removed.fileId);
       }
+      splitState.pdfDocCache.delete(removed.fileId);
+      splitState.pptxSlidesCache.delete(removed.fileId);
+      splitState.extractedDocTexts.delete(removed.fileId);
       await deleteFileBlobFromDB(removed.fileId);
+      if (removed.storagePath) {
+        await deleteFileFromSupabaseStorage(removed.storagePath);
+      }
+      recalculateCourseProgress(course);
+      document.getElementById('header-subtitle').textContent = `${course.progress}% studied`;
       persistCoursesAndScheduleCloudSync();
       renderWorkspaceSidebar();
-      showToast(`Removed "${removed.title}"`, 'info');
+      showToast(`Removed "${removed.title}"`, 'info', 'File Removed');
     }
 
     function openStudyItem(itemId) {
@@ -1592,6 +1821,13 @@
       const item = course.items.find((i) => i.id === itemId);
       if (!item) return;
 
+      if (!item.studied) {
+        item.studied = true;
+        recalculateCourseProgress(course);
+        document.getElementById('header-subtitle').textContent = `${course.progress}% studied`;
+        persistCoursesAndScheduleCloudSync();
+      }
+
       if (!splitState.openTabs.some((t) => t.itemId === item.id)) {
         splitState.openTabs.push({
           itemId: item.id,
@@ -1599,11 +1835,13 @@
           title: item.title,
           fileId: item.fileId,
           fileName: item.fileName,
-          mimeType: item.mimeType
+          mimeType: item.mimeType,
+          storagePath: item.storagePath || null
         });
       }
       splitState.activeTabItemId = item.id;
       splitState.activePptxSlideIndex = 0;
+      splitState.activePdfPageNum = 1;
       renderOpenTabsBar();
       renderWorkspaceSidebar();
       renderActiveDocument();
@@ -1651,6 +1889,52 @@
       lucide.createIcons({ nodes: [bar] });
     }
 
+    async function extractPdfTextFromDoc(pdfDoc, fileId) {
+      if (splitState.extractedDocTexts.has(fileId)) return;
+      try {
+        const maxPages = Math.min(pdfDoc.numPages, 35);
+        const chunks = [];
+        for (let p = 1; p <= maxPages; p++) {
+          const page = await pdfDoc.getPage(p);
+          const content = await page.getTextContent();
+          const line = content.items.map((it) => it.str).join(' ').trim();
+          if (line) chunks.push(`[Page ${p}] ${line}`);
+        }
+        splitState.extractedDocTexts.set(fileId, chunks.join('\n\n'));
+      } catch (e) {
+        console.warn('PDF text extract warning:', e);
+      }
+    }
+
+    async function renderPdfPageCanvas(pdfDoc, pageNum, zoom) {
+      const canvas = document.getElementById('pdf-render-canvas');
+      if (!canvas) return;
+      const page = await pdfDoc.getPage(pageNum);
+      const viewport = page.getViewport({ scale: zoom });
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.floor(viewport.width * dpr);
+      canvas.height = Math.floor(viewport.height * dpr);
+      canvas.style.width = `${Math.floor(viewport.width)}px`;
+      canvas.style.height = `${Math.floor(viewport.height)}px`;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+    }
+
+    function stepPdfPage(delta) {
+      const activeTab = splitState.openTabs.find((t) => t.itemId === splitState.activeTabItemId);
+      if (!activeTab) return;
+      const pdfDoc = splitState.pdfDocCache.get(activeTab.fileId);
+      if (!pdfDoc) return;
+      splitState.activePdfPageNum = Math.max(1, Math.min(splitState.activePdfPageNum + delta, pdfDoc.numPages));
+      renderActiveDocument();
+    }
+
+    function changePdfZoom(delta) {
+      splitState.pdfZoom = Math.max(0.6, Math.min(2.4, Number((splitState.pdfZoom + delta).toFixed(2))));
+      renderActiveDocument();
+    }
+
     async function renderActiveDocument() {
       const stage = document.getElementById('doc-viewer-stage');
       const course = getActiveCourse();
@@ -1664,8 +1948,8 @@
               <i data-lucide="book-open" class="w-6 h-6"></i>
             </div>
             <h3 class="font-serif text-xl font-semibold" dir="auto">${escapeHTML(course.title)}</h3>
-            <p class="text-xs text-parchment-muted dark:text-cocoa-muted mt-1 max-w-md">
-              Upload or drop lecture slides (PDF, PPTX, DOCX, TXT) into this notebook, jot down Margin Notes, and chat with your Study Companion.
+            <p class="text-xs text-parchment-muted dark:text-cocoa-muted mt-1 max-w-md leading-relaxed">
+              Upload or drop lecture slides (PDF, PPTX, DOCX, TXT) into this course, jot Margin Notes, and chat with your Study Companion.
             </p>
           </div>
         `;
@@ -1673,40 +1957,91 @@
         return;
       }
 
-      const blob = await getFileBlobFromDB(activeTab.fileId);
+      let blob = await getFileBlobFromDB(activeTab.fileId);
+      if (!blob && activeTab.storagePath && supabaseClient && supabaseUser) {
+        stage.innerHTML = `
+          <div class="flex-1 flex flex-col items-center justify-center p-8 text-center text-xs text-parchment-muted dark:text-cocoa-muted space-y-2">
+            <i data-lucide="cloud-download" class="w-6 h-6 text-cozy-sage animate-pulse"></i>
+            <p>Downloading <strong>${escapeHTML(activeTab.fileName)}</strong> from your cloud desk...</p>
+          </div>
+        `;
+        lucide.createIcons({ nodes: [stage] });
+        blob = await downloadFileFromSupabaseStorage(activeTab.storagePath);
+        if (blob) {
+          await saveFileBlobToDB(activeTab.fileId, blob);
+        }
+      }
+
       let url = activeBlobUrls.get(activeTab.fileId);
       if (!url && blob) {
         url = URL.createObjectURL(blob);
         activeBlobUrls.set(activeTab.fileId, url);
       }
 
-      if (!url) {
-        stage.innerHTML = `<div class="p-6 text-xs text-red-500">Local file not stored in this browser. Re-upload ${escapeHTML(activeTab.fileName)} to view it here.</div>`;
+      if (!url || !blob) {
+        stage.innerHTML = `<div class="p-6 text-xs text-red-500">Stored file not found. Re-upload ${escapeHTML(activeTab.fileName)} to view and sync it.</div>`;
         return;
       }
 
       const ext = (activeTab.fileName.split('.').pop() || '').toLowerCase();
 
+      // 1. Native PDF.js Canvas Viewer (Works in Opera, Opera GX, Chrome, Firefox, Edge & Safari without blob iframe blocking)
       if (ext === 'pdf' || activeTab.mimeType === 'application/pdf') {
-        stage.innerHTML = `
-          <div class="px-4 py-1.5 bg-parchment-card dark:bg-cocoa-card border-b border-parchment-border dark:border-cocoa-border flex items-center justify-between text-xs shrink-0">
-            <span class="font-medium truncate">${escapeHTML(activeTab.fileName)}</span>
-            <a href="${url}" download="${escapeHTML(activeTab.fileName)}" class="inline-flex items-center gap-1 text-[11px] font-semibold text-cozy-terracotta hover:underline">
-              <i data-lucide="download" class="w-3 h-3"></i> Download
-            </a>
-          </div>
-          <iframe src="${url}#view=FitH" class="w-full flex-1 border-0 bg-white"></iframe>
-        `;
-        lucide.createIcons({ nodes: [stage] });
+        try {
+          if (typeof pdfjsLib === 'undefined') {
+            throw new Error('PDF viewer library is still loading. Please try again in a moment.');
+          }
+          pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+          let pdfDoc = splitState.pdfDocCache.get(activeTab.fileId);
+          if (!pdfDoc) {
+            const arrayBuffer = await blob.arrayBuffer();
+            pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            splitState.pdfDocCache.set(activeTab.fileId, pdfDoc);
+            extractPdfTextFromDoc(pdfDoc, activeTab.fileId);
+          }
+
+          const pageNum = Math.max(1, Math.min(splitState.activePdfPageNum, pdfDoc.numPages));
+          splitState.activePdfPageNum = pageNum;
+          const pageInput = document.getElementById('slide-note-page-input');
+          if (pageInput) pageInput.value = pageNum;
+
+          stage.innerHTML = `
+            <div class="px-4 py-2 bg-parchment-card dark:bg-cocoa-card border-b border-parchment-border dark:border-cocoa-border flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+              <span class="font-semibold truncate max-w-[200px] sm:max-w-xs">${escapeHTML(activeTab.fileName)}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="stepPdfPage(-1)" ${pageNum <= 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded-full border border-parchment-border dark:border-cocoa-border disabled:opacity-40 hover:border-cozy-terracotta">← Prev</button>
+                <span class="font-mono font-semibold px-1.5">Page ${pageNum} / ${pdfDoc.numPages}</span>
+                <button type="button" onclick="stepPdfPage(1)" ${pageNum >= pdfDoc.numPages ? 'disabled' : ''} class="px-2.5 py-1 rounded-full border border-parchment-border dark:border-cocoa-border disabled:opacity-40 hover:border-cozy-terracotta">Next →</button>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="changePdfZoom(-0.2)" class="px-2 py-0.5 rounded-lg border border-parchment-border dark:border-cocoa-border font-mono font-bold hover:border-cozy-terracotta" title="Zoom Out">−</button>
+                <span class="font-mono text-[11px] w-11 text-center">${Math.round(splitState.pdfZoom * 100)}%</span>
+                <button type="button" onclick="changePdfZoom(0.2)" class="px-2 py-0.5 rounded-lg border border-parchment-border dark:border-cocoa-border font-mono font-bold hover:border-cozy-terracotta" title="Zoom In">+</button>
+                <a href="${url}" download="${escapeHTML(activeTab.fileName)}" class="ml-1 inline-flex items-center gap-1 text-[11px] font-semibold text-cozy-terracotta hover:underline">
+                  <i data-lucide="download" class="w-3 h-3"></i> Download
+                </a>
+              </div>
+            </div>
+            <div class="flex-1 overflow-auto p-4 sm:p-6 flex justify-center items-start bg-parchment-surface/40 dark:bg-black/25">
+              <canvas id="pdf-render-canvas" class="rounded-xl shadow-book bg-white max-w-none"></canvas>
+            </div>
+          `;
+          lucide.createIcons({ nodes: [stage] });
+          await renderPdfPageCanvas(pdfDoc, pageNum, splitState.pdfZoom);
+        } catch (err) {
+          stage.innerHTML = `<div class="p-6 text-xs text-red-500">Could not render PDF: ${escapeHTML(err.message)}</div>`;
+        }
         return;
       }
 
-      if (ext === 'docx' && blob && typeof mammoth !== 'undefined') {
+      // 2. DOCX via Mammoth.js
+      if (ext === 'docx' && typeof mammoth !== 'undefined') {
         const result = await mammoth.convertToHtml({ arrayBuffer: await blob.arrayBuffer() });
         splitState.extractedDocTexts.set(activeTab.fileId, result.value.replace(/<[^>]+>/g, ' '));
         stage.innerHTML = `
           <div class="flex-1 overflow-y-auto p-6">
-            <div class="max-w-3xl mx-auto p-6 rounded-2xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border prose dark:prose-invert max-w-none text-sm">
+            <div class="max-w-3xl mx-auto p-6 rounded-3xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border prose dark:prose-invert max-w-none text-sm shadow-book">
               ${result.value}
             </div>
           </div>
@@ -1714,7 +2049,8 @@
         return;
       }
 
-      if (ext === 'pptx' && blob && typeof JSZip !== 'undefined') {
+      // 3. PPTX via JSZip
+      if (ext === 'pptx' && typeof JSZip !== 'undefined') {
         try {
           let slides = splitState.pptxSlidesCache.get(activeTab.fileId);
           if (!slides) {
@@ -1779,15 +2115,14 @@
         return;
       }
 
-      if (blob) {
-        const text = await blob.text();
-        splitState.extractedDocTexts.set(activeTab.fileId, text);
-        stage.innerHTML = `
-          <div class="flex-1 overflow-y-auto p-6">
-            <pre class="max-w-3xl mx-auto p-6 rounded-2xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border whitespace-pre-wrap font-mono text-xs">${escapeHTML(text)}</pre>
-          </div>
-        `;
-      }
+      // 4. Plain text / Markdown / CSV
+      const text = await blob.text();
+      splitState.extractedDocTexts.set(activeTab.fileId, text);
+      stage.innerHTML = `
+        <div class="flex-1 overflow-y-auto p-6">
+          <pre class="max-w-3xl mx-auto p-6 rounded-3xl bg-parchment-card dark:bg-cocoa-card border border-parchment-border dark:border-cocoa-border whitespace-pre-wrap font-mono text-xs shadow-book">${escapeHTML(text)}</pre>
+        </div>
+      `;
     }
 
     function stepPptxSlide(delta) {
@@ -1799,7 +2134,6 @@
       renderActiveDocument();
     }
 
-    // Margin Notes
     function toggleNotesDrawer() {
       document.getElementById('notes-drawer-body')?.classList.toggle('hidden');
     }
@@ -1807,7 +2141,7 @@
     function saveCurrentSlideNote() {
       const activeTab = splitState.openTabs.find((t) => t.itemId === splitState.activeTabItemId);
       if (!activeTab) {
-        showToast('Open a lecture file first to save margin notes.', 'error');
+        showToast('Open a lecture file first to jot down Margin Notes.', 'error', 'No File Open');
         return;
       }
       const textInput = document.getElementById('slide-note-text-input');
@@ -1819,7 +2153,6 @@
       slideNotesMap[activeTab.fileId].push({ id: 'note-' + Date.now(), pageNum, text });
       textInput.value = '';
       saveJson(NOTES_STORAGE_KEY, slideNotesMap);
-      persistCoursesAndScheduleCloudSync();
       renderCurrentSlideNotes();
     }
 
@@ -1827,7 +2160,6 @@
       if (!slideNotesMap[fileId]) return;
       slideNotesMap[fileId] = slideNotesMap[fileId].filter((n) => n.id !== noteId);
       saveJson(NOTES_STORAGE_KEY, slideNotesMap);
-      persistCoursesAndScheduleCloudSync();
       renderCurrentSlideNotes();
     }
 
@@ -1847,7 +2179,7 @@
           (n) => `
           <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-parchment-bg dark:bg-cocoa-surface border border-parchment-border dark:border-cocoa-border text-xs">
             <div class="min-w-0 flex-1">
-              <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-cozy-ochre/15 text-cozy-ochre mr-1.5">S.${n.pageNum}</span>
+              <span class="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-cozy-ochre/20 text-cozy-ochre mr-1.5">S.${n.pageNum}</span>
               <span>${escapeHTML(n.text)}</span>
             </div>
             <button type="button" onclick="deleteSlideNote('${escapeHTML(activeTab.fileId)}', '${escapeHTML(n.id)}')" class="text-parchment-muted hover:text-red-500">
@@ -1861,34 +2193,10 @@
     }
 
     // =========================================================================
-    // 7. GEMINI 3 FLASH STUDY COMPANION (PER-USER LOCAL KEY)
+    // 7. GEMINI 3 FLASH STUDY COMPANION (SUPABASE EDGE FUNCTION)
     // =========================================================================
     function toggleAiDrawer() {
       document.getElementById('ai-companion-drawer')?.classList.toggle('hidden');
-    }
-
-    function toggleApiKeySettings() {
-      const panel = document.getElementById('api-key-panel');
-      const input = document.getElementById('gemini-api-key-input');
-      if (!panel) return;
-      panel.classList.toggle('hidden');
-      if (input) input.value = aiChatState.apiKey || '';
-    }
-
-    function saveGeminiApiKey() {
-      const input = document.getElementById('gemini-api-key-input');
-      aiChatState.apiKey = (input?.value || '').trim();
-      localStorage.setItem(getGeminiKeyStorageName(), aiChatState.apiKey);
-      document.getElementById('api-key-panel')?.classList.add('hidden');
-      showToast(aiChatState.apiKey ? 'Your Gemini API key was saved locally!' : 'Gemini API key cleared.', aiChatState.apiKey ? 'success' : 'info');
-    }
-
-    function clearGeminiApiKey() {
-      aiChatState.apiKey = '';
-      localStorage.removeItem(getGeminiKeyStorageName());
-      const input = document.getElementById('gemini-api-key-input');
-      if (input) input.value = '';
-      showToast('Gemini API key cleared from this browser.', 'info');
     }
 
     function renderAiMessages() {
@@ -1931,32 +2239,31 @@
       const course = getActiveCourse();
       const activeTab = splitState.openTabs.find((t) => t.itemId === splitState.activeTabItemId);
       const docContext = activeTab ? (splitState.extractedDocTexts.get(activeTab.fileId) || '') : '';
-      const systemContext = `You are a warm, helpful Study Companion. Notebook: "${course?.title || ''}". Active file: "${activeTab?.fileName || 'None'}".\n\nExtracted Lecture Context:\n${docContext.slice(0, 14000)}`;
+      const systemContext = `You are a warm, helpful university Study Companion. Notebook: "${course?.title || ''}". Active file: "${activeTab?.fileName || 'None'}".\n\nExtracted Lecture Context:\n${docContext.slice(0, 14000)}`;
 
       try {
-        if (!aiChatState.apiKey) {
-          throw new Error('Click the key icon above to paste your own Google AI Studio API key.');
-        }
-        const res = await fetch(
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent',
-          {
+        if (supabaseClient && supabaseUser) {
+          const { data: sessionData } = await supabaseClient.auth.getSession();
+          const accessToken = sessionData?.session?.access_token;
+          if (!accessToken) throw new Error('Session expired. Please sign in again.');
+
+          const res = await fetch(`${DEFAULT_SUPABASE_URL}/functions/v1/study-chat`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'x-goog-api-key': aiChatState.apiKey
+              'Authorization': `Bearer ${accessToken}`,
+              'apikey': DEFAULT_SUPABASE_ANON_KEY
             },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemContext }] },
-              contents: [{ role: 'user', parts: [{ text: prompt }] }]
-            })
-          }
-        );
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
-        aiChatState.messages[aiChatState.messages.length - 1].text =
-          data.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || 'No response returned.';
+            body: JSON.stringify({ prompt, systemContext })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || `Edge Function HTTP ${res.status}`);
+          aiChatState.messages[aiChatState.messages.length - 1].text = data.reply || 'No response returned.';
+        } else {
+          throw new Error('Sign in to your Study Desk account to chat with the AI Study Companion.');
+        }
       } catch (err) {
-        aiChatState.messages[aiChatState.messages.length - 1].text = `Note: ${err.message}`;
+        aiChatState.messages[aiChatState.messages.length - 1].text = `Error: ${err.message}`;
       } finally {
         aiChatState.isLoading = false;
         renderAiMessages();
@@ -1964,60 +2271,162 @@
     }
 
     // =========================================================================
-    // 8. ACCOUNT SESSION MODAL
+    // 8. CLOSABLE STUDY TOOLS MODAL (CALCULATOR + BASE + UNITS)
     // =========================================================================
-    function openAuthModal() {
-      updateAccountStatusUI();
-      document.getElementById('auth-modal')?.classList.remove('hidden');
-      lucide.createIcons();
-    }
+    let calcExpr = '';
 
-    function closeAuthModal() {
-      document.getElementById('auth-modal')?.classList.add('hidden');
-    }
-
-    function updateAccountStatusUI() {
-      const label = document.getElementById('account-btn-label');
-      const dot = document.getElementById('cloud-sync-dot');
-      const emailEl = document.getElementById('active-session-email');
-      const syncBtn = document.getElementById('manual-sync-btn');
-
-      if (supabaseUser) {
-        const displayName = supabaseUser.user_metadata?.display_name || supabaseUser.email?.split('@')[0] || 'Student';
-        if (label) label.textContent = displayName;
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-cozy-sage';
-        if (emailEl) emailEl.textContent = `${displayName} (${supabaseUser.email})`;
-        if (syncBtn) syncBtn.classList.remove('hidden');
-      } else {
-        if (label) label.textContent = 'Local Guest';
-        if (dot) dot.className = 'w-2 h-2 rounded-full bg-cozy-ochre';
-        if (emailEl) emailEl.textContent = 'Local Guest (browser storage only)';
-        if (syncBtn) syncBtn.classList.add('hidden');
+    function toggleStudyToolsModal() {
+      const modal = document.getElementById('study-tools-modal');
+      if (!modal) return;
+      modal.classList.toggle('hidden');
+      if (!modal.classList.contains('hidden')) {
+        populateUnitOptions();
+        lucide.createIcons({ nodes: [modal] });
       }
     }
 
-    // =========================================================================
-    // 9. BASE CONVERTER, THEME & INITIALIZATION
-    // =========================================================================
+    function closeStudyToolsModal() {
+      document.getElementById('study-tools-modal')?.classList.add('hidden');
+    }
+
+    function switchStudyToolTab(tab) {
+      const tabs = ['calc', 'base', 'unit'];
+      for (const t of tabs) {
+        const btn = document.getElementById(`tool-tab-${t}`);
+        if (btn) {
+          btn.className =
+            t === tab
+              ? 'py-1.5 rounded-xl bg-cozy-terracotta text-white transition'
+              : 'py-1.5 rounded-xl text-parchment-muted dark:text-cocoa-muted transition';
+        }
+        document.getElementById(`tool-panel-${t}`)?.classList.toggle('hidden', t !== tab);
+      }
+    }
+
+    function updateCalcScreen(displayVal, historyVal = null) {
+      const disp = document.getElementById('calc-display');
+      const hist = document.getElementById('calc-history');
+      if (disp) disp.value = displayVal;
+      if (hist && historyVal !== null) hist.textContent = historyVal;
+    }
+
+    function calcInput(token) {
+      if (calcExpr === 'Error') calcExpr = '';
+      calcExpr += token;
+      updateCalcScreen(calcExpr);
+    }
+
+    function calcAction(action) {
+      if (action === 'clear') {
+        calcExpr = '';
+        updateCalcScreen('0', '0');
+        return;
+      }
+      if (action === 'back') {
+        calcExpr = calcExpr.slice(0, -1);
+        updateCalcScreen(calcExpr || '0');
+        return;
+      }
+      if (action === 'equals') {
+        if (!calcExpr) return;
+        try {
+          if (!/^[0-9+\-*/.%()\s]+$/.test(calcExpr)) throw new Error('Invalid expression');
+          const result = Function(`"use strict"; return (${calcExpr});`)();
+          if (typeof result !== 'number' || !Number.isFinite(result)) throw new Error('Math error');
+          const rounded = Number(result.toFixed(10)).toString();
+          updateCalcScreen(rounded, `${calcExpr} =`);
+          calcExpr = rounded;
+        } catch (e) {
+          updateCalcScreen('Error', calcExpr);
+          calcExpr = 'Error';
+        }
+      }
+    }
+
     function syncBaseConverter(source) {
       const decEl = document.getElementById('conv-dec');
       const hexEl = document.getElementById('conv-hex');
       const binEl = document.getElementById('conv-bin');
+      const octEl = document.getElementById('conv-oct');
       let val = NaN;
       if (source === 'dec') val = parseInt(decEl.value.trim(), 10);
       if (source === 'hex') val = parseInt(hexEl.value.trim(), 16);
       if (source === 'bin') val = parseInt(binEl.value.replace(/\s+/g, ''), 2);
+      if (source === 'oct') val = parseInt(octEl.value.trim(), 8);
       if (isNaN(val) || val < 0) return;
       if (source !== 'dec') decEl.value = String(val);
       if (source !== 'hex') hexEl.value = val.toString(16).toUpperCase();
       if (source !== 'bin') binEl.value = val.toString(2).padStart(8, '0');
+      if (source !== 'oct') octEl.value = val.toString(8);
     }
 
+    const UNIT_DEFS = {
+      data: {
+        B: { label: 'Bytes (B)', toBase: (v) => v, fromBase: (v) => v },
+        KB: { label: 'Kilobytes (KB)', toBase: (v) => v * 1024, fromBase: (v) => v / 1024 },
+        MB: { label: 'Megabytes (MB)', toBase: (v) => v * 1024 ** 2, fromBase: (v) => v / 1024 ** 2 },
+        GB: { label: 'Gigabytes (GB)', toBase: (v) => v * 1024 ** 3, fromBase: (v) => v / 1024 ** 3 }
+      },
+      length: {
+        cm: { label: 'Centimeters (cm)', toBase: (v) => v / 100, fromBase: (v) => v * 100 },
+        m: { label: 'Meters (m)', toBase: (v) => v, fromBase: (v) => v },
+        km: { label: 'Kilometers (km)', toBase: (v) => v * 1000, fromBase: (v) => v / 1000 },
+        in: { label: 'Inches (in)', toBase: (v) => v * 0.0254, fromBase: (v) => v / 0.0254 },
+        ft: { label: 'Feet (ft)', toBase: (v) => v * 0.3048, fromBase: (v) => v / 0.3048 }
+      },
+      mass: {
+        g: { label: 'Grams (g)', toBase: (v) => v / 1000, fromBase: (v) => v * 1000 },
+        kg: { label: 'Kilograms (kg)', toBase: (v) => v, fromBase: (v) => v },
+        lb: { label: 'Pounds (lb)', toBase: (v) => v * 0.45359237, fromBase: (v) => v / 0.45359237 },
+        oz: { label: 'Ounces (oz)', toBase: (v) => v * 0.0283495, fromBase: (v) => v / 0.0283495 }
+      },
+      temp: {
+        C: { label: 'Celsius (°C)', toBase: (v) => v, fromBase: (v) => v },
+        F: { label: 'Fahrenheit (°F)', toBase: (v) => ((v - 32) * 5) / 9, fromBase: (v) => (v * 9) / 5 + 32 },
+        K: { label: 'Kelvin (K)', toBase: (v) => v - 273.15, fromBase: (v) => v + 273.15 }
+      }
+    };
+
+    function populateUnitOptions() {
+      const cat = document.getElementById('unit-category-select')?.value || 'data';
+      const fromSel = document.getElementById('unit-from-type');
+      const toSel = document.getElementById('unit-to-type');
+      if (!fromSel || !toSel) return;
+      const units = UNIT_DEFS[cat] || UNIT_DEFS.data;
+      const keys = Object.keys(units);
+      const opts = keys.map((k) => `<option value="${k}">${units[k].label}</option>`).join('');
+      fromSel.innerHTML = opts;
+      toSel.innerHTML = opts;
+      if (keys.length > 1) {
+        fromSel.value = keys[keys.length - 1];
+        toSel.value = keys[keys.length - 2];
+      }
+      computeUnitConversion();
+    }
+
+    function computeUnitConversion() {
+      const cat = document.getElementById('unit-category-select')?.value || 'data';
+      const raw = parseFloat(document.getElementById('unit-from-val')?.value || '0');
+      const fromKey = document.getElementById('unit-from-type')?.value;
+      const toKey = document.getElementById('unit-to-type')?.value;
+      const outEl = document.getElementById('unit-to-val');
+      if (!outEl || isNaN(raw)) return;
+      const units = UNIT_DEFS[cat];
+      if (!units || !units[fromKey] || !units[toKey]) return;
+      const baseVal = units[fromKey].toBase(raw);
+      const converted = units[toKey].fromBase(baseVal);
+      outEl.value = Number(converted.toFixed(6)).toString();
+    }
+
+    // =========================================================================
+    // 9. THEME, DRAG/DROP & INITIALIZATION
+    // =========================================================================
     function toggleTheme() {
       document.documentElement.classList.toggle('dark');
       const isDark = document.documentElement.classList.contains('dark');
-      localStorage.setItem('cozy_shelf_theme', isDark ? 'cocoa' : 'parchment');
-      updateGreetingBanner();
+      localStorage.setItem('cozy_shelf_theme', isDark ? 'dark' : 'light');
+      const vibe = document.getElementById('shelf-vibe-pill');
+      if (vibe) vibe.textContent = isDark ? 'Evening Cocoa Desk' : 'Warm Parchment Desk';
     }
 
     function handleStageDragOver(e) {
@@ -2038,9 +2447,11 @@
       }
     }
 
-    function initCozyStudyShelf() {
-      if (localStorage.getItem('cozy_shelf_theme') === 'cocoa') {
+    async function initCozyStudyShelf() {
+      if (localStorage.getItem('cozy_shelf_theme') === 'dark') {
         document.documentElement.classList.add('dark');
+        const vibe = document.getElementById('shelf-vibe-pill');
+        if (vibe) vibe.textContent = 'Evening Cocoa Desk';
       }
 
       document.addEventListener('click', () => {
@@ -2074,14 +2485,26 @@
         if (actBtn) openStudyItem(actBtn.getAttribute('data-activate-tab'));
       });
 
-      initSupabaseClient();
       renderAiMessages();
-      if (supabaseUser || guestModeActive) {
+      populateUnitOptions();
+
+      const hasSupabase = initSupabaseClient();
+      if (hasSupabase && supabaseClient) {
+        const { data } = await supabaseClient.auth.getSession();
+        if (data?.session?.user) {
+          supabaseUser = data.session.user;
+          guestModeActive = false;
+          await pullCoursesFromSupabase();
+          showAuthenticatedAppShell();
+          return;
+        }
+      }
+
+      if (guestModeActive) {
         showAuthenticatedAppShell();
       } else {
         showLandingAuthGate();
       }
-      lucide.createIcons();
     }
 
     if (document.readyState === 'loading') {
